@@ -527,7 +527,7 @@ let loadT=null;
 /* 업로드 직전 최신 내용 불러오기 (덮어쓰기 방지) */
 async function hubRefresh(){clearTimeout(syncT);if(dirty&&!syncing)await sync();while(syncing)await new Promise(r=>setTimeout(r,150));await loadAll(true);}
 /* 새 버전 자동 적용: GitHub에 새 index.html이 올라오면 열려 있는 화면도 스스로 새로고침 (입력 중일 때는 기다림) */
-const HUB_BUILD="1795760000";
+const HUB_BUILD="1796180000";
 /* 날짜가 바뀌었으면 (화면을 며칠 켜 둔 채 쓰는 경우) 새로고침해서 오늘 날짜로 맞춤 */
 function checkDay(){const n=new Date();n.setHours(0,0,0,0);if(n.getTime()===TODAY.getTime())return false;
   if(!document.querySelector(".overlay")&&!dirty&&!syncing&&!typing()){toast("날짜가 바뀌어 오늘 기준으로 다시 불러옵니다…");setTimeout(()=>location.reload(),600);}else setTimeout(checkDay,5000);return true;}
@@ -589,7 +589,9 @@ document.addEventListener("submit",async e=>{if(e.target.id!=="loginForm")return
   const v=document.getElementById("loginId").value.trim().toLowerCase(),pw=document.getElementById("loginPw").value,msg=document.getElementById("loginMsg"),btn=document.getElementById("loginBtn");
   if(!v||!pw){msg.textContent="아이디와 비밀번호를 입력하세요.";return;}btn.disabled=true;btn.textContent="확인 중…";
   const {data,error}=await sb.auth.signInWithPassword({email:v.includes("@")?v:`${v}@${ID_DOMAIN}`,password:pw});
-  btn.disabled=false;btn.textContent="로그인";if(error){msg.textContent=/invalid/i.test(error.message)?"아이디 또는 비밀번호가 맞지 않습니다.":"로그인하지 못했습니다. 잠시 후 다시 시도하세요.";return;}
+  btn.disabled=false;btn.textContent="로그인";if(error){const em=String(error.message||error.code||error.status||"");console.warn("login error",error);
+    msg.textContent=/invalid/i.test(em)?"아이디 또는 비밀번호가 맞지 않습니다.":/banned/i.test(em)?"이 계정은 잠겨 있습니다. 대표에게 문의하세요.":/fetch|network|load failed|timeout/i.test(em)?"서버에 연결하지 못했습니다. 인터넷 연결을 확인하거나 잠시 후 다시 시도하세요. (서버가 멈춰 있을 수 있습니다)":"로그인하지 못했습니다. 잠시 후 다시 시도하세요.";
+    msg.textContent+=` [${em.slice(0,120)||"원인 미상"}${error.status?" · "+error.status:""}]`;return;}
   await afterLogin(data.user);},true);
 async function loadProfiles(){const [{data:ps},{data:bs}]=await Promise.all([sb.from("profiles").select("*"),sb.from("branches").select("*").order("sort")]);
   BRMAP=Object.fromEntries((bs||[]).map(b=>[b.id,b.name]));PROFILES=ps||[];
