@@ -212,6 +212,7 @@ tr.dragging td{opacity:.45}tr.dropto td{box-shadow:inset 0 3px 0 var(--brand)}
 .realbn{background:#FFF4D6;border-bottom:1px solid #F0D58A;color:#6B4E00;font-size:13px;font-weight:600;padding:7px 16px;text-align:center}
 .lvtag{color:var(--late,#c62828);font-weight:700}.cal .ev.lvev{background:var(--late-soft,#fdecec);color:var(--ink,#222)}@media (max-width:620px){.cal .ev.lvev{display:block;font-size:10.5px}}
 .split .unasg{color:var(--late,#c62828);font-weight:600;font-size:11px;border:0;background:none;cursor:pointer;text-decoration:underline;padding:2px 0;text-align:left}
+.hcsech{font-size:17px;margin:22px 0 8px;padding-top:12px;border-top:2px solid var(--line)}.hcsec:first-child .hcsech{border-top:0;padding-top:0;margin-top:0}
 .recgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin-top:8px}.recgrid label{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:13px}.recgrid select{font-size:12.5px;padding:2px 4px;width:auto}
 .hcalltbl tr.gh td{background:var(--brand-soft,#eef2f8);text-align:left;padding:8px 10px}
 .recpick{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}.recpick small{color:var(--muted);font-size:11.5px;font-weight:600}.recpick .seg button{padding:3px 10px;font-size:12.5px}.recpick .seg button[aria-pressed="true"]{background:#7c3aed;color:#fff}.recpick select{font-size:12.5px;padding:3px 6px;border:1px dashed var(--line);border-radius:6px;background:var(--surface);color:var(--muted);width:auto}
@@ -406,18 +407,14 @@ const isFin=()=>ME.team==="경영지원팀";
 function canRead(kind,branch){const r=ME.role,boss=r==="ceo"||r==="mgr",hq=ME.branch==="본사";
   if(kind==="ar"||kind==="goal_money")return boss;
   if(kind==="event"&&branch==="팀장급")return boss||TT_MGR_ONLY.includes(ME.name);
-  if(kind==="sale")return boss||hq||!branch||branch===ME.branch||branch==="본사";
-  if(kind==="adw"||kind==="adbudget")return boss||hq||!branch||branch===ME.branch||branch==="본사";
-  if(["hcg","to","pay","docreq","iv"].includes(kind))return boss||hq||!branch||branch===ME.branch;return true;}
+  return true;} /* 2026-12: 지사 구분 없이 모든 직원이 전체 자료를 봄 (미수금·목표 금액만 대표·팀장) */
 function canWrite(kind,branch,data){const r=ME.role,boss=r==="ceo"||r==="mgr";
   if(["goal","goal_money","leave_alloc"].includes(kind))return r==="ceo";if(kind==="adbudget")return boss;
   /* 연차: 부여는 대표 권한자, 승인·반려는 대표 본인만, 직원은 승인 전 자기 신청만 */
   if(kind==="leave_req")return (!!CEO_NAME&&ME.name===CEO_NAME)||(data&&data.name===ME.name&&(data.status||"대기")==="대기");
   if(kind==="pay")return canRead(kind,branch)&&((data&&data.status)!=="지급완료"||isFin()||r==="ceo");
   if(kind==="docreq")return canRead(kind,branch)&&((data&&data.status)!=="전달완료"||isFin()||r==="ceo");
-  if(kind==="sale")return boss||ME.branch==="본사"||branch===ME.branch;
-  if(kind==="adw")return boss||ME.branch==="본사"||!branch||branch===ME.branch;
-  if(kind==="bl")return boss||(data&&(data.mgr===ME.name||data.by===ME.name));
+      if(kind==="bl")return boss||(data&&(data.mgr===ME.name||data.by===ME.name));
   if(kind==="ct")return canRead(kind,branch)&&(boss||(data&&(data.mgr===ME.name||data.by===ME.name||coStaffOf(data.co).has(ME.name))));
   return canRead(kind,branch);}
 /* 근로계약: 인원현황에서 그 업체의 영업·관리담당자 (서버 hub_co_mine 과 같은 기준) */
@@ -501,7 +498,7 @@ const CHGK=new Set(); /* 이번 저장에서 바뀐 자료 종류 */
 let LAST_INPUT=0;["pointerdown","keydown","change","submit"].forEach(ev=>document.addEventListener(ev,()=>{LAST_INPUT=Date.now();},true)); /* 사람이 직접 고친 저장만 알림 */
 const CONDDEL=new Set(); /* 이름을 바꿔 옮긴 채용조건의 옛 칸만 지움 */
 function setSyncState(t){const e=document.getElementById("syncst");if(e)e.textContent=t;if(t==="저장됨")setTimeout(()=>{if(e&&e.textContent==="저장됨")e.textContent="";},1500);}
-async function fetchFull(){const out=[];for(let from=0;;from+=1000){const {data,error}=await sb.from("hub_data").select("kind,key,branch,data,version,created_at").order("kind").order("key").range(from,from+999);
+async function fetchFull(){const out=[];for(let from=0;;from+=1000){const {data,error}=await sb.from("hub_data").select("kind,key,branch,data,version,created_at,updated_at").order("kind").order("key").range(from,from+999);
   if(error)throw error;out.push(...data);if(data.length<1000)break;}return out;}
 /* ---------- 빠른 불러오기: 이 기기에 지난 자료를 저장해 두고, 바뀐 문서만 받아옴 ---------- */
 const HCACHE={db:null,open(){if(this.db)return Promise.resolve(this.db);return new Promise(res=>{try{const r=indexedDB.open("harang-hub",1);r.onupgradeneeded=()=>r.result.createObjectStore("c");r.onsuccess=()=>{this.db=r.result;res(this.db);};r.onerror=()=>res(null);}catch(e){res(null);}});},
@@ -509,14 +506,29 @@ const HCACHE={db:null,open(){if(this.db)return Promise.resolve(this.db);return n
   async set(k,v){const db=await this.open();if(!db)return;try{db.transaction("c","readwrite").objectStore("c").put(v,k);}catch(e){}},
   async clear(){const db=await this.open();if(!db)return;try{db.transaction("c","readwrite").objectStore("c").clear();}catch(e){}}};
 let ROWS=null; /* 마지막으로 받은 서버 문서들 */
+/* 서버 사용량 줄이기: 평소에는 '바뀐 문서'만 받아옴 (전체 버전 목록 비교는 처음 한 번 + 20분마다) */
+let LAST_FULLV=0;const PENDK=new Set(); /* 실시간 알림으로 들어온 바뀐 문서 kind|key */
+const rowsMaxUp=rs=>rs.reduce((m,r)=>r.updated_at&&r.updated_at>m?r.updated_at:m,"");
+const COLS="kind,key,branch,data,version,created_at,updated_at";
+async function fetchQuick(){const since=rowsMaxUp(ROWS);if(!since)return false;
+  const t=new Date(new Date(since).getTime()-10*60e3).toISOString(); /* 기기 시계 차이를 감안해 10분 겹쳐서 */
+  const {data:ch,error:e1}=await sb.from("hub_data").select(COLS).gt("updated_at",t).limit(400);if(e1||!ch||ch.length>=400)return false;
+  const got=[...ch];const have=new Set(ch.map(r=>r.kind+"|"+r.key));const pend=[...PENDK].filter(k=>!have.has(k));PENDK.clear();
+  const byKind={};pend.forEach(k=>{const i=k.indexOf("|");(byKind[k.slice(0,i)]=byKind[k.slice(0,i)]||[]).push(k.slice(i+1));});
+  for(const [k,keys] of Object.entries(byKind))for(let i=0;i<keys.length;i+=80){const {data,error}=await sb.from("hub_data").select(COLS).eq("kind",k).in("key",keys.slice(i,i+80));if(error)return false;got.push(...data);pend.filter(x=>x.startsWith(k+"|")&&!data.some(r=>k+"|"+r.key===x)).forEach(x=>got.push({__del:x}));}
+  const m=new Map(ROWS.map(r=>[r.kind+"|"+r.key,r]));got.forEach(r=>{if(r.__del)m.delete(r.__del);else m.set(r.kind+"|"+r.key,r);});
+  const {count,error:e2}=await sb.from("hub_data").select("kind",{count:"exact",head:true});if(e2||count==null||count!==m.size)return false; /* 개수가 다르면 지워졌거나 새로 생긴 문서가 있음 → 전체 비교 */
+  ROWS=[...m.values()];return true;}
 async function fetchAll(){const ck="rows:"+ME.id;if(!ROWS){const c=await HCACHE.get(ck);if(c&&c.rows&&Date.now()-(c.at||0)<12*3600e3)ROWS=c.rows;}
-  if(!ROWS){ROWS=await fetchFull();HCACHE.set(ck,{at:Date.now(),rows:ROWS});return ROWS;}
+  if(!ROWS){ROWS=await fetchFull();LAST_FULLV=Date.now();HCACHE.set(ck,{at:Date.now(),rows:ROWS});return ROWS;}
+  if(LAST_FULLV&&Date.now()-LAST_FULLV<20*60e3){try{if(await fetchQuick()){HCACHE.set(ck,{at:Date.now(),rows:ROWS});return ROWS;}}catch(e){}}
+  LAST_FULLV=Date.now();PENDK.clear();
   /* 버전 목록만 가볍게 받아 비교 */
   const vs=[];for(let from=0;;from+=1000){const {data,error}=await sb.from("hub_data").select("kind,key,version").order("kind").order("key").range(from,from+999);if(error)throw error;vs.push(...data);if(data.length<1000)break;}
   const have=new Map(ROWS.map(r=>[r.kind+"|"+r.key,r]));const need={};let nNeed=0;
   vs.forEach(v=>{const o=have.get(v.kind+"|"+v.key);if(!o||o.version!==v.version){(need[v.kind]=need[v.kind]||[]).push(v.key);nNeed++;}});
   if(nNeed>400){ROWS=await fetchFull();}
-  else{const got=[];for(const [k,keys] of Object.entries(need))for(let i=0;i<keys.length;i+=80){const {data,error}=await sb.from("hub_data").select("kind,key,branch,data,version,created_at").eq("kind",k).in("key",keys.slice(i,i+80));if(error)throw error;got.push(...data);}
+  else{const got=[];for(const [k,keys] of Object.entries(need))for(let i=0;i<keys.length;i+=80){const {data,error}=await sb.from("hub_data").select(COLS).eq("kind",k).in("key",keys.slice(i,i+80));if(error)throw error;got.push(...data);}
     const live=new Set(vs.map(v=>v.kind+"|"+v.key));const m=new Map(ROWS.filter(r=>live.has(r.kind+"|"+r.key)).map(r=>[r.kind+"|"+r.key,r]));got.forEach(r=>m.set(r.kind+"|"+r.key,r));ROWS=[...m.values()];}
   HCACHE.set(ck,{at:Date.now(),rows:ROWS,full:nNeed>400?Date.now():undefined});return ROWS;}
 /* 이 기기에 저장된 자료로 화면을 먼저 보여줌 (서버 최신본은 뒤에서 확인) */
@@ -527,7 +539,7 @@ let loadT=null;
 /* 업로드 직전 최신 내용 불러오기 (덮어쓰기 방지) */
 async function hubRefresh(){clearTimeout(syncT);if(dirty&&!syncing)await sync();while(syncing)await new Promise(r=>setTimeout(r,150));await loadAll(true);}
 /* 새 버전 자동 적용: GitHub에 새 index.html이 올라오면 열려 있는 화면도 스스로 새로고침 (입력 중일 때는 기다림) */
-const HUB_BUILD="1796180000";
+const HUB_BUILD="1796290000";
 /* 날짜가 바뀌었으면 (화면을 며칠 켜 둔 채 쓰는 경우) 새로고침해서 오늘 날짜로 맞춤 */
 function checkDay(){const n=new Date();n.setHours(0,0,0,0);if(n.getTime()===TODAY.getTime())return false;
   if(!document.querySelector(".overlay")&&!dirty&&!syncing&&!typing()){toast("날짜가 바뀌어 오늘 기준으로 다시 불러옵니다…");setTimeout(()=>location.reload(),600);}else setTimeout(checkDay,5000);return true;}
@@ -607,9 +619,9 @@ async function afterLogin(u){const [{data:p}]=await Promise.all([sb.from("profil
   const qsp=new URLSearchParams(location.search);const qt=qsp.get("tab");if(qt&&TABS.some(t=>t[0]===qt))S.tab=qt;if(qt==="ad"&&qsp.get("p")){S.ui.adView="person";S.ui.adP=qsp.get("p");}if(qt)history.replaceState(null,"",location.pathname);
   document.getElementById("main").innerHTML='<div class="empty">불러오는 중…</div>';
   if(await showCached()){loadNotifs();checkPush();loadAll().then(()=>setSyncState(""));}else{await loadAll(true);loadNotifs();checkPush();}
-  sb.channel("hub").on("postgres_changes",{event:"*",schema:"public",table:"hub_data"},()=>{clearTimeout(loadT);loadT=setTimeout(()=>loadAll(),800);})
+  sb.channel("hub").on("postgres_changes",{event:"*",schema:"public",table:"hub_data"},pl=>{try{const r=(pl&&(pl.new&&pl.new.kind?pl.new:pl.old))||{};if(r.kind&&r.key!=null)PENDK.add(r.kind+"|"+r.key);else LAST_FULLV=0;}catch(e){LAST_FULLV=0;}clearTimeout(loadT);loadT=setTimeout(()=>loadAll(),800);})
     .on("postgres_changes",{event:"*",schema:"public",table:"hub_notifs",filter:`to_name=eq.${ME.name}`},()=>loadNotifs()).subscribe();
-  setInterval(()=>{if(document.visibilityState==="visible"){loadAll();loadNotifs();checkBuild();}},60000);
+  setInterval(()=>{if(document.visibilityState==="visible"){loadAll();loadNotifs();checkBuild();}},120000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){loadAll();loadNotifs();checkBuild();}else if(dirty&&!syncing){/* 다른 앱으로 넘어가기 전에 바로 저장 */clearTimeout(syncT);sync();}});
   window.addEventListener("beforeunload",e=>{if(dirty||syncing){try{clearTimeout(syncT);sync();}catch(_){}e.preventDefault();e.returnValue="아직 저장 중입니다";}});
   window.addEventListener("online",()=>{if(dirty){clearTimeout(syncT);sync();}else loadAll();});
@@ -686,7 +698,8 @@ let S={ui:{},adw:{},adwSample:{},notifs:[],pays:[],docreqs:[],sales:[],inv:[],hc
 const VW=()=>({name:ME.name,label:ME.title||ROLE_LABEL[ME.role]||"",branch:ME.role==="branch"?ME.branch:null});const me=()=>ME.name;
 const isBoss=()=>S.role==="ceo"||S.role==="mgr"; /* 대표 + 팀장 */
 const isBr=()=>S.role==="branch";const myBr=()=>ME.branch||brOf(me());
-const limited=()=>!isBoss()&&myBr()!=="본사"; /* 지사 소속(지사장·지사 직원)만 자기 지사로 제한. 본사 소속은 전체 */
+const limited=()=>false; /* 2026-12: 인원이 줄어 지사 구분 없이 모든 직원이 전체 자료를 봄 */
+const limitedOld=()=>!isBoss()&&myBr()!=="본사"; /* 지사 소속(지사장·지사 직원)만 자기 지사로 제한. 본사 소속은 전체 */
 const visG=g=>!limited()||g.branch===myBr();
 const visHC=()=>HC_TABS.filter(t=>(S.hc[t]||[]).some(visG)||(!limited()));
 const visBR=()=>limited()?[myBr()]:BRANCHES;
@@ -941,15 +954,16 @@ function vHCAll(mine){const CEO=canSales()&&!!S.ui.showSales;const d=iso(TODAY);
   const side=(title,m)=>`<div class="card"><h3>${title}</h3><table class="x"><thead><tr><th>담당자</th><th>현재</th><th>기준</th><th>증감</th></tr></thead><tbody>${Object.entries(m).filter(([k,v])=>v.cur||v.base).sort((a,b)=>b[1].cur-a[1].cur).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${v.cur}</td><td class="num">${v.base}</td><td>${diff(v.cur-v.base)}</td></tr>`).join("")}<tr class="tot"><td>합계</td><td>${sc}</td><td>${sb}</td><td>${diff(sc-sb)}</td></tr></tbody></table><p class="sub" style="margin:6px 0 0">전 지사·분류 합산 · 일용직은 오늘(${mdShort(d)}) 출근 체크 인원</p></div>`;
   html+=`<div>${side("관리담당자별 (전체)",attribute(allA,"mgr"))}${CEO?side("영업담당자별 (전체) 🔒",attribute(allA,"sales")):""}</div></div>`;
   return html;}
-function vHC(){
-  if(S.ui.hcBr==="전체"&&isBoss())return vHCAll();
-  if(S.ui.hcBr==="내업체"&&hcMineRows().length)return vHCAll(true);
-  if(S.ui.hcBr==="내업체")S.ui.hcBr=visHC()[0];
-  const b=S.ui.hcBr,groups=S.hc[b],canHC=groups.some(canEditG),ed=S.ui.hcEdit&&canHC,edAll=ed;const CEO=canSales()&&!!S.ui.showSales;const t=hcTot(b);
-  let html=ph("현재 인원 현황",`엑셀 양식 그대로 · 담당자가 2명 이상이면 칸을 나눠 인원을 적을 수 있습니다. 증감은 '${esc(baseLbl())}' 대비.`,
+function vHC(){const tabs=visHC().filter(t=>(S.hc[t]||[]).length);if(!tabs.length)return ph("현재 인원 현황","")+'<div class="empty">아직 등록된 표가 없습니다.</div>';
+  const G=hcGrand();
+  return tabs.map((t,i)=>`<section data-hcb="${t}" class="hcsec">${i?`<h2 class="hcsech">${t} <small class="sub">${(()=>{const tt=hcTot(t);return tt.daily?`오늘 출근 ${tt.cur} / 보유 ${tt.pool}명`:tt.cur+"명";})()}</small></h2>`:""}${vHCOne(t,i===0,G)}</section>`).join("");}
+function vHCOne(b,first,G){
+  const groups=S.hc[b],canHC=groups.some(canEditG),ed=S.ui.hcEdit&&canHC,edAll=ed;const CEO=canSales()&&!!S.ui.showSales;const t=hcTot(b);
+  let html=ph("현재 인원 현황",`본사·천안·아산·일용직·채용대행을 한 화면에 차례로 보여 줍니다 · 엑셀 양식 그대로 · 담당자가 2명 이상이면 칸을 나눠 인원을 적을 수 있습니다. 증감은 '${esc(baseLbl())}' 대비.`,
    `${canSales()?`<button class="btn" data-act="hcSales" aria-pressed="${!!S.ui.showSales}">${S.ui.showSales?"🔓 영업담당자 숨기기":"🔒 영업담당자 보기"}</button>`:""}${!ed?'<button class="btn" data-act="hcXlsx" title="종이로 뽑아 보기 좋게 엑셀로 내려받기">⬇ 엑셀로 받기</button>':""}${canHC&&!ed?'<button class="btn" data-act="rosterUp">명단 엑셀 올리기</button>':""}${canHC?`<button class="btn ${ed?"vis":""}" data-act="hcEdit">${ed?"수정 마치기":"✎ 수정하기"}</button>`:`<span class="chip mute">보기 전용 · ${myBr()} 지사만 수정 가능</span>`}`)+
-   hcSubtabs(b);
-  if(ed)html+=`<div class="banner">수정 중 — 칸을 바꾸면 합계·증감·오른쪽 요약이 바로 다시 계산됩니다. '타 지사 집계'에 체크한 줄은 표에는 그대로 보이고, 이 지사 합계에서만 빠집니다.</div>`;
+   `<div class="card" style="margin-bottom:12px"><b>전체 ${num(G.cur)}명</b> <span class="sub">· 도급 ${num(G.do)} · 일용직(오늘 출근) ${num(G.il)} · 채용대행 ${num(G.ch)} · 기준 ${num(G.base)} → ${diff(G.cur-G.base)}</span></div><h2 class="hcsech">${b} <small class="sub">${hcTot(b).cur}명</small></h2>`;
+  if(!first)html="";
+  if(ed&&first)html+=`<div class="banner">수정 중 — 칸을 바꾸면 합계·증감·오른쪽 요약이 바로 다시 계산됩니다. '타 지사 집계'에 체크한 줄은 표에는 그대로 보이고, 이 지사 합계에서만 빠집니다.</div>`;
   const isD=b==="일용직";
   if(isD&&!ed){const at=attTot(groups.filter(visG));const d=attDate();html+=`<p class="sub" style="margin:0 0 6px">총 투입 인원에는 <b>오늘 출근 체크한 사람만</b> 들어갑니다. 체크하지 않은 업체는 0명으로 셉니다.</p><div class="card attbar"><div class="tools"><button class="btn sm" data-act="attDay" data-v="-1" aria-label="전날">◀</button><input type="date" class="btn sm" data-ui="attDate" value="${d}" aria-label="출근 날짜"><button class="btn sm" data-act="attDay" data-v="1" aria-label="다음날">▶</button><button class="btn sm" data-act="attDay" data-v="0">오늘</button></div>
    <div class="attsum"><span>${mdShort(d)} (${DOW[new Date(d).getDay()]}) 출근</span><b>${at.n}<small>명</small></b><span class="sub">보유 ${at.pool}명 · 체크한 업체 ${at.done}/${at.all}</span></div></div><p class="sub" style="margin:-4px 0 10px">합계인원은 보유 인원(명단)입니다. 매일 바꾸지 말고 '출근' 칸을 눌러 그날 나온 사람만 체크하세요.</p>`;}
@@ -1103,6 +1117,12 @@ function adNoAdModal(){const [weeks,w,brs,br]=adWeekPick();const B=br==="전체"
   const mgrOf=(b,co)=>[...new Set((S.to[b]||[]).filter(t=>coMatch(t.co,co)).map(t=>t.mgr).filter(Boolean))].join(", ");
   modal(`TO 있는데 이번 주 광고 없음 — ${L.length}곳`,`<p class="sub" style="margin-top:0">${wkLabel(w)} · ${br==="전체"?"전체 지사":br} · 광고표에 있는 업체 중 TO가 있는데 이번 주에 올린 광고가 없는 곳입니다.</p>
    ${L.length?`<div class="tw"><table class="x"><thead><tr><th>지사</th><th style="text-align:left">업체</th><th>TO</th><th>TO 담당</th></tr></thead><tbody>${L.map(x=>`<tr><td>${x.b}</td><td class="l"><b>${esc(x.r.co)}</b></td><td class="num">${x.t.to?num(x.t.to)+"명":""}${x.t.always?(x.t.to?" + ":"")+"상시":""}</td><td>${esc(mgrOf(x.b,x.r.co))}</td></tr>`).join("")}</tbody></table></div>`:'<div class="empty">TO가 있는 업체는 이번 주에 모두 광고가 올라갔습니다.</div>'}`,{wide:true});}
+/* 전체 보기용: TO가 있는 업체와 계약된 영업 건을 자기 지사에 붙여서 */
+function adCandsAll(brs){const L=[];brs.forEach(b=>(S.to[b]||[]).forEach(t=>{if(t.co)L.push({c:t.co,b});}));
+  (S.sales||[]).forEach(d=>{if(brs.includes(d.branch)&&DEAL_TYPES.includes(d.result)&&d.co)L.push({c:d.co,b:d.branch});});return L;}
+/* 업체가 어느 지사 광고표에 들어갈지: 인원현황 → TO 순으로 찾고, 없으면 본사 */
+function adBrOfCo(co){for(const t of HC_TABS)for(const g of (S.hc[t]||[]))if(BRANCHES.includes(g.branch)&&g.rows.some(r=>!r.excluded&&coMatch(r.co,co)))return g.branch;
+  for(const b of BRANCHES)if((S.to[b]||[]).some(r=>coMatch(r.co,co)))return b;return "본사";}
 function toFor(br,co){const rs=(S.to[br]||[]).filter(r=>coMatch(r.co,co));return {n:rs.length,to:rs.reduce((s,r)=>s+(+r.to||0),0),always:rs.some(r=>!r.to)};}
 function wkLabel(w){const d=new Date(w);return `${d.getMonth()+1}/${d.getDate()} ~ ${mdShort(iso(addDays(d,6)))}`;}
 /* 한 업체·한 주의 광고 건수와 비용.
@@ -1140,9 +1160,9 @@ function weekCost(w,brs){const t={j:0,r:0,o:0,k:0,u:0,cost:{j:0,r:0,o:0,k:0},tot
     Object.entries(c.by).forEach(([p,v])=>{const o=t.by[p]=t.by[p]||{j:0,r:0,o:0,k:0,u:0,cost:0,br:{}};["j","r","o","k","u","cost"].forEach(k=>o[k]+=v[k]);o.br[b]=(o.br[b]||0)+v.cost;});}));return t;}
 const mbar=(o,max)=>`<div class="mbar">${["j","r","o","k","u"].map(m=>o[m]?`<i class="m${m}" style="width:${o[m]/max*100}%"></i>`:"").join("")}</div>`;
 const legend=u=>`<div class="legend"><span><i class="mj"></i>M점프</span><span><i class="mr"></i>M지역</span><span><i class="mo"></i>114114</span><span><i class="mk"></i>당근</span>${u?'<span><i class="mu"></i>미구분</span>':""}</div>`;
-function adHead(weeks,w,brs,br){return `<div class="tools" style="margin-bottom:10px;justify-content:space-between"><div class="subtabs" style="margin:0">${(brs.length>1?["전체",...brs]:brs).map(x=>`<button data-act="adBr" data-v="${x}" aria-pressed="${x===br}">${x}</button>`).join("")}</div>
+function adHead(weeks,w,brs,br){return `<div class="tools" style="margin-bottom:10px;justify-content:space-between"><div></div>
    <div class="tools"><button class="btn sm" data-act="adWk" data-v="-1" aria-label="이전 주" ${weeks.indexOf(w)===0?"disabled":""}>◀</button><b>${wkLabel(w)}${S.adwSample[w]?' <span class="chip vis">예시</span>':""}</b><button class="btn sm" data-act="adWk" data-v="1" aria-label="다음 주" ${weeks.indexOf(w)===weeks.length-1?"disabled":""}>▶</button><button class="btn sm primary" data-act="adUp">⬆ 엑셀 올리기</button><button class="btn sm" data-act="adNewWk">+ 새 주 시작</button><button class="btn sm" data-act="adAlias">약칭·단가 설정</button></div></div>`;}
-function adWeekPick(){const weeks=Object.keys(S.adw).sort();if(!weeks.includes(S.ui.adWk))S.ui.adWk=weeks.filter(w=>!S.adwSample[w]).pop()||weeks[weeks.length-1];const brs=adBR();const tabs=brs.length>1?["전체",...brs]:brs;if(!tabs.includes(S.ui.adBr))S.ui.adBr=brs[0];return [weeks,S.ui.adWk,brs,S.ui.adBr];}
+function adWeekPick(){const weeks=Object.keys(S.adw).sort();if(!weeks.includes(S.ui.adWk))S.ui.adWk=weeks.filter(w=>!S.adwSample[w]).pop()||weeks[weeks.length-1];const brs=adBR();S.ui.adBr=brs.length>1?"전체":brs[0];return [weeks,S.ui.adWk,brs,S.ui.adBr];}
 
 /* 사람별 이번 달 광고 누적 금액·사용량 (개인 예산 대비) */
 function personMonth(mon,brs){const out={};Object.entries(S.adw).forEach(([w,bs])=>{brs.forEach(b=>((bs||{})[b]||[]).forEach(r=>rowCost(r,w,b).ch.forEach(c=>{const d=iso(addDays(new Date(w),c.i));if(!d.startsWith(mon))return;
@@ -1155,7 +1175,7 @@ function adPersonCard(w,brs){const wk=S.ui.adPM==="w";const mon=w.slice(0,7);con
   let names=[...new Set([...Object.keys(pm),...Object.keys(B).filter(n=>B[n]>0&&(!limited()||brs.includes(brOf(n)))),...(limited()?[]:Object.values(AD_GROUPS).flat().filter(n=>STAFF.includes(n)))])];
   const mem=limited()&&brs.length===1?(S.adMembers||{})[brs[0]]:null;if(mem&&mem.length)names=[...new Set([...mem,...names])].filter(n=>mem.includes(n));
   names.sort((a,b)=>((pm[b]||{}).cost||0)-((pm[a]||{}).cost||0)||(B[b]||0)-(B[a]||0));
-  /* 팀 합계 줄 (영업관리1팀 = 박진호 + 이관영 + 양희창, 영업관리2팀 = 전우성 + 김유균 + 이슬기): 예산·사용액·매체 횟수 모두 더함 */
+  /* 팀 합계 줄 (본사 영업관리팀 = 전우성 + 이슬기 + 양희창): 예산·사용액·매체 횟수 모두 더함 */
   const grpRows=Object.entries(typeof AD_GROUPS!=="undefined"?AD_GROUPS:{}).filter(([g,ns])=>ns.some(n=>names.includes(n))).map(([g,ns])=>{const o={cost:0,j:0,r:0,o:0,k:0,u:0};ns.forEach(n=>{const x=pm[n]||{};["cost","j","r","o","k","u"].forEach(k=>o[k]+=x[k]||0);});const mb=adBudgetFor(ns,mon);const bud=wk?weekBudget(mb,w):mb;const p=bud?pct(o.cost,bud):0;
     return `<div class="apr grp"><div class="apt"><span><span class="pc" style="--pc:#1D4A6E">👥</span> <button class="colink" data-act="adWP" data-v="${esc(g)}" title="${esc(g)} 광고만 표로 보기"><b>${esc(g)}</b></button> <small class="sub">${ns.join("+")}</small></span><span class="v"><b>${won(o.cost)}</b>${bud?` / ${manwon(bud)}`:""}원</span></div>
       ${bud?`<div class="pbar ${p>100?"bad":p>=80?"warn":"ok"}"><i style="width:${Math.min(100,p)}%"></i></div>`:""}
@@ -1175,14 +1195,14 @@ function adPBForm(mon){mon=mon||(S.ui.adWk||iso(TODAY)).slice(0,7);const B=budge
     const mm={};BRANCHES.filter(b=>b!=="본사").forEach(b=>{const v=fd.getAll("mem_"+b);if(v.length)mm[b]=v;});S.adMembers=mm;toast(`${mo}월 개인 예산을 저장했습니다`);}});}
 /* 주간 광고표를 한 사람 기록만 보기: 다른 사람 체크는 숨기고, 그 사람 광고비만 계산 */
 /* 팀으로 묶어 보기 (팀 이름 → 사람들) */
-const AD_GROUPS={"영업관리1팀":["박진호","이관영","양희창"],"영업관리2팀":["전우성","김유균","이슬기"]};
+const AD_GROUPS={"본사 영업관리팀":["전우성","이슬기","양희창"]};
 const adWhoIn=P=>AD_GROUPS[P]||[P];
 /* 월 예산: 개인 예산 합계, 없으면 광고비 사용내역의 팀 예산 줄 */
 function adBudgetFor(names,mon){const BM=budgetMap(mon||YM());let b=names.reduce((t,n)=>t+(+BM[n]||0),0);if(!b){const rs=((S.ad&&S.ad.rows)||[]).filter(r=>String(r.mgr||"").split("/").some(n=>names.includes(n.trim())));b=rs.reduce((t,r)=>t+(+r.month||0),0);}return b;}
 function adDayFor(x,b,P){const ns=adWhoIn(P);const o={};["j","r","o","k","u"].forEach(m=>{o[m]=LS(x,m).filter(e=>ns.includes(pName(adWho(adP(e),b))));});return o;}
 function adFold(cs){const t={j:0,r:0,o:0,k:0,u:0,cost:{j:0,r:0,o:0,k:0},total:0,by:{},missing:0,cnt:0};cs.forEach(c=>{["j","r","o","k","u","missing","cnt","total"].forEach(k=>t[k]+=c[k]);["j","r","o","k"].forEach(k=>t.cost[k]+=c.cost[k]);Object.entries(c.by).forEach(([p,v])=>{const o=t.by[p]=t.by[p]||{j:0,r:0,o:0,k:0,u:0,cost:0};["j","r","o","k","u","cost"].forEach(k=>o[k]+=v[k]);});});return t;}
 function vADweek(){const [weeks,w,brs,br]=adWeekPick();
-  if(S.ui.adWP==="영업관리팀")S.ui.adWP="";const P=S.ui.adWP||"";const adPpl=adPeople();
+  if(S.ui.adWP&&/팀$/.test(S.ui.adWP)&&!AD_GROUPS[S.ui.adWP])S.ui.adWP="";const P=S.ui.adWP||"";const adPpl=adPeople();
   /* '전체' 탭: 본사·천안·아산 표를 한 번에 (지사장·지사 직원은 자기 지사만이라 전체 탭 없음) */
   const ALL=br==="전체";const B=ALL?brs:[br];
   const items=B.flatMap(b=>((S.adw[w]||{})[b]||[]).map((r,ri)=>({r:P?{co:r.co,d:r.d.map(x=>adDayFor(x,b,P))}:r,b,ri})));
@@ -1190,7 +1210,7 @@ function vADweek(){const [weeks,w,brs,br]=adWeekPick();
   const showRow=ri=>!P||S.ui.adWAll||cs[ri].cnt>0||Object.keys(cs[ri].cover).length>0;const nHide=P?rows.filter((r,ri)=>!(cs[ri].cnt>0||Object.keys(cs[ri].cover).length>0)).length:0;
   const meds=MED.filter(([m])=>m!=="u"||tot.u>0);const pmax=Math.max(1,...Object.values(tot.by).map(o=>o.j+o.r+o.o+o.k+o.u));
   const noAd=items.map((x,i)=>({r:x.r,c:cs[i],t:toFor(x.b,x.r.co)})).filter(x=>(x.t.to>0||x.t.always)&&x.c.days===0);
-  const missing=ALL?[]:adCands(br).filter(c=>!rows.some(r=>coMatch(r.co,c))).filter((c,i,a)=>a.findIndex(x=>coMatch(x,c))===i);
+  const missing=(ALL?adCandsAll(brs):adCands(br).map(c=>({c,b:br}))).filter(x=>!rows.some(r=>coMatch(r.co,x.c))).filter((x,i,a)=>a.findIndex(y=>coMatch(y.c,x.c))===i);
   const d0=new Date(w);const dayIso=i=>iso(addDays(d0,i));
   const trend=weeks.map(wk=>({...weekCost(wk,B),wk}));const tmax=Math.max(1,...trend.map(t=>t.cnt));
   const pBud=P?adBudgetFor(adWhoIn(P),w.slice(0,7)):0;const pMon=P?(()=>{const pm=personMonth(w.slice(0,7),brs);return adWhoIn(P).reduce((t,n)=>t+((pm[n]||{}).cost||0),0);})():0;
@@ -1213,8 +1233,8 @@ function vADweek(){const [weeks,w,brs,br]=adWeekPick();
         return `<td class="adc ${dayIso(di)===iso(TODAY)?"tday":""}" data-act="adCell" data-r="${items[ri].ri}" data-b="${IB}" data-d="${di}" tabindex="0" aria-label="${esc(r.co)} ${mdShort(dayIso(di))} ${lab} 수정">${inner}</td>`;}).join("")+
       (mi===0?`<td class="num" rowspan="${rm.length}"><div class="dots">${r.d.map(x=>`<i class="${nAll(x)?"on":""}"></i>`).join("")}</div>${c.days}/7</td><td class="num cur" rowspan="${rm.length}">${c.total?won(c.total):""}${c.missing?'<div class="up sub">금액?</div>':""}</td>`:"")+`</tr>`;});});
   h+=meds.map(([m],i)=>`<tr class="tot"><td class="l" colspan="2">${i===0?"합계":""}</td><td><span class="mtag m${m}">${MSHORT[m]}</span></td>${[0,1,2,3,4,5,6].map(d=>{const n=rows.reduce((q,r)=>q+ppl(r.d[d],m).length,0);return `<td>${n||""}</td>`}).join("")}<td>${tot[m]}회</td><td>${m==="u"?"":won(tot.cost[m])}</td></tr>`).join("")+`<tr class="tot"><td class="l" colspan="10">이번 주 광고비 합계</td><td colspan="2">${won(tot.total)}원</td></tr></tbody></table></div>
-  <div class="tools" style="margin-top:10px">${ALL?'<span class="chip mute">업체 추가는 지사 탭에서</span>':!adEd(br)?'<span class="chip mute">'+br+' 광고표는 보기 전용 (고치기는 '+br+' 지사)</span>':'<button class="btn sm" data-act="adAddCo">+ 업체 추가</button>'}<span class="sub">칸을 누르면 누가 올렸는지 체크합니다. M점프는 ${S.adPrice.jDays}일(첫날 무료+다음날 결제), M지역은 ${S.adPrice.rDays}일(첫날 무료+2일 결제) 동안 이어져 첫날만 체크하면 1건(같은 날 2개면 2), 114114는 최초 결제일만 체크하면 ${won(S.adPrice.o)}원으로 ${S.adPrice.oDays}일 유지(↳ 표시, 주를 넘어가도 이어짐), 무료로 올린 건 '114114 무료'에 체크(0원). 당근은 금액을 같이 적습니다.</span></div>`;
-  if(missing.length&&adEd(br))h+=`<div class="banner" style="margin-top:12px">광고표에 아직 없는 업체 <span class="sub">(TO · 우리 지사 사람이 관리·영업하는 업체 · 계약된 업체)</span> — 눌러서 추가: ${missing.map(c=>`<button class="chip vis" style="border:0;cursor:pointer" data-act="adAddCo" data-v="${esc(c)}">+ ${esc(c)}</button>`).join(" ")}</div>`;
+  <div class="tools" style="margin-top:10px">${ALL?'<button class="btn sm" data-act="adAddCo">+ 업체 추가</button>':!adEd(br)?'<span class="chip mute">'+br+' 광고표는 보기 전용 (고치기는 '+br+' 지사)</span>':'<button class="btn sm" data-act="adAddCo">+ 업체 추가</button>'}<span class="sub">칸을 누르면 누가 올렸는지 체크합니다. M점프는 ${S.adPrice.jDays}일(첫날 무료+다음날 결제), M지역은 ${S.adPrice.rDays}일(첫날 무료+2일 결제) 동안 이어져 첫날만 체크하면 1건(같은 날 2개면 2), 114114는 최초 결제일만 체크하면 ${won(S.adPrice.o)}원으로 ${S.adPrice.oDays}일 유지(↳ 표시, 주를 넘어가도 이어짐), 무료로 올린 건 '114114 무료'에 체크(0원). 당근은 금액을 같이 적습니다.</span></div>`;
+  if(missing.length&&adEd(br))h+=`<div class="banner" style="margin-top:12px">광고표에 아직 없는 업체 <span class="sub">(TO · 우리 지사 사람이 관리·영업하는 업체 · 계약된 업체)</span> — 눌러서 추가: ${missing.map(x=>`<button class="chip vis" style="border:0;cursor:pointer" data-act="adAddCo" data-v="${esc(x.c)}" data-b="${x.b}">+ ${esc(x.c)}${ALL?` <small>${x.b}</small>`:""}</button>`).join(" ")}</div>`;
   h+=`<div class="card" style="margin-top:14px"><h3>${br} 주별 추이</h3><div class="tw" style="border:0"><table class="x"><thead><tr><th>주</th><th style="min-width:200px">광고 횟수</th><th>M점프</th><th>M지역</th><th>114114</th><th>당근</th>${trend.some(t=>t.u)?"<th>미구분</th>":""}<th>광고비</th></tr></thead><tbody>${trend.map(t=>`<tr class="${t.wk===w?"selw":""}"><td>${wkLabel(t.wk)}${S.adwSample[t.wk]?' <span class="chip vis">예시</span>':""}</td><td><div class="prow" style="grid-template-columns:1fr auto;margin:0">${mbar(t,tmax)}<span class="v">${t.cnt}회</span></div></td><td>${t.j}</td><td>${t.r}</td><td>${t.o}</td><td>${t.k}</td>${trend.some(x=>x.u)?`<td>${t.u}</td>`:""}<td class="cur">${t.total?won(t.total):"-"}</td></tr>`).join("")}</tbody></table></div>
    ${trend.some(t=>t.u)?'<p class="sub">‘미구분’은 매체 없이 적던 예전 엑셀 기록이라 금액이 계산되지 않습니다. 새 양식으로 올리는 주부터 M점프·M지역·114114·당근으로 나뉘고 광고비가 자동으로 잡힙니다.</p>':""}</div>`;
   return h;
@@ -1363,14 +1383,14 @@ async function adFilePicked(f){const box=document.getElementById("adPrev");box.t
 /* ---------- 타임트리 ---------- */
 const PEOPLE=()=>[CEO_NAME,...STAFF].filter(Boolean);
 /* 타임트리: 대표 칸은 빼고, TT_MGR_ONLY 사람의 일정은 대표·팀장만 봄 */
-const TT_MGR_ONLY=["서영은","공병규"];
+const TT_MGR_ONLY=[]; /* 대표·팀장만 보던 일정 없음 (공병규 지사장 일정도 모두 봄) */
 const hm=h=>h==null?"":`${pad(Math.floor(h))}:${(h%1)?"30":"00"}`;
 const TT_SLOTS=Array.from({length:29},(_,i)=>8+i/2); /* 08:00 ~ 22:00, 30분 단위 */
 const hourOpts=sel=>`<option value="">종일</option>${TT_SLOTS.map(h=>`<option value="${h}" ${sel===h?"selected":""}>${hm(h)}</option>`).join("")}`;
 const ttVis=e=>(e.staff!==PEOPLE()[0]||isCeoMe())&&(!TT_MGR_ONLY.includes(e.staff)||isBoss()||e.staff===me());
-/* 타임트리 칸 순서 (여기에 없는 새 직원은 이슬기 바로 뒤에 붙음) */
-const TT_ORDER=["박진호","이관영","양희창","전우성","김유균","이슬기","장민혁","추성운","김태경","공병규","정태균","정훈","서영은","우현경"];
-const ttRank=n=>{const i=TT_ORDER.indexOf(n);return i<0?TT_ORDER.indexOf("이슬기")+0.5:i;};
+/* 타임트리 칸 순서 (여기에 없는 새 직원은 맨 뒤에 붙음) */
+const TT_ORDER=["전우성","이슬기","양희창","정훈","김태경","공병규","구선경"];
+const ttRank=n=>{const i=TT_ORDER.indexOf(n);return i<0?TT_ORDER.length:i;};
 const TT_PEOPLE=()=>STAFF.filter(n=>n!==PEOPLE()[0]&&(isBoss()||n===me()||!TT_MGR_ONLY.includes(n))).map((n,i)=>[n,i]).sort((a,b)=>ttRank(a[0])-ttRank(b[0])||a[1]-b[1]).map(x=>x[0]);
 const ttEvents=()=>S.events.filter(ttVis);
 const ttDef=()=>TT_PEOPLE().includes(me())?me():TT_PEOPLE()[0];
@@ -1467,7 +1487,7 @@ const GRADES=["최상","상","중","하","최하","상태미정"];const GCLS={"�
 const ivCanDel=v=>isBoss()||(v&&v.by===me());
 function ivList(){return (S.interviews||[]).filter(v=>ctVisBR().includes(v.branch));}
 /* 지원 DB 담당자 (신입이 생기면 여기에 이름 추가) */
-const IV_MGRS=["전우성","박진호","김유균","이관영","양희창","이슬기","추성운","장민혁","김태경","공병규"];
+const IV_MGRS=["전우성","이슬기","양희창","정훈","김태경","공병규","구선경"];
 function vIV(){const f=S.ui.ivF||"all",q=(S.ui.ivQ||"").trim();const full=ivList();const mg=S.ui.ivM||"all";
   const mgrs=[...IV_MGRS,...[...new Set(full.map(v=>v.mgr).filter(Boolean))].filter(n=>!IV_MGRS.includes(n))];
   const all=mg==="all"?full:full.filter(v=>v.mgr===mg);
@@ -1545,12 +1565,11 @@ const condData=c=>{const o={};[...(c.alts||[]),c.key].forEach(k=>{const d=S.cond
 function condPct(c){const d=condData(c);return pct(CF.filter(([k])=>String(d[k]||"").trim()).length,CF.length);}
 function condFilter(v){const q=String(v||"").trim().toLowerCase();let n=0;document.querySelectorAll("#condGrid .cond").forEach(el=>{const ok=!q||el.dataset.q.includes(q);el.style.display=ok?"":"none";if(ok)n++;});const em=document.getElementById("condEmpty");if(em)em.style.display=n?"none":"";}
 function vCond(){
-  const q=S.ui.condQ.trim(),br=S.ui.condBr;let list=condList().filter(c=>(br==="전체"||c.branch===br));
+  const q=S.ui.condQ.trim(),br="전체";let list=condList().filter(c=>(br==="전체"||c.branch===br));
   const all=condList();const done=all.filter(c=>condPct(c)===100).length;
   list.sort((a,b)=>condPct(b)-condPct(a));
   return ph("업체별 채용조건","신규 직원 교육·지사 지원용. 인원현황·TO의 정보는 자동으로 채워지고, 나머지는 '작성'에서 입력합니다.",`<input class="btn" style="min-width:200px" placeholder="업체·담당자 검색" data-ui="condQ" value="${esc(q)}" aria-label="검색">`)+
   `<div class="card" style="margin-bottom:14px"><div class="prow"><span>전체 작성률</span>${bar(pct(done,all.length))}<span class="v">${done}/${all.length}곳 · ${pct(done,all.length)}%</span></div></div>
-  <div class="subtabs">${["전체",...BRANCHES].map(x=>`<button data-act="condBr" data-v="${x}" aria-pressed="${x===br}">${x}</button>`).join("")}</div>
   <div class="grid g3" id="condGrid">${list.map(c=>{const d=condData(c);const p=condPct(c);const t0=c.to[0];const qs=(c.co+" "+c.mgr+" "+(c.sales||"")).toLowerCase();
    return `<div class="cond" data-q="${esc(qs)}" ${q&&!qs.includes(q.toLowerCase())?'style="display:none"':""}><h4><span>${esc(c.co)} <span class="chip mute">${c.branch}</span>${c.orphan?' <span class="chip late" title="인원현황·TO에 이 이름의 업체가 없습니다. 업체 이름이 바뀌었으면 내용을 새 카드로 옮겨 주세요">연결 끊김</span>':""}</span><button class="btn sm" data-act="condEdit" data-k="${esc(c.key)}">작성</button></h4>
     <div class="prow" style="grid-template-columns:auto 1fr auto;margin:4px 0"><span class="sub">작성</span>${bar(p)}<span class="v">${p}%</span></div>
@@ -1953,12 +1972,11 @@ function dealRow(d){const past=d.status==="예정"&&d.meetDate<iso(TODAY);
    <div class="sub">${mdShort(d.meetDate)}${d.meetTime?" "+d.meetTime:""} 미팅${d.status!=="예정"?` · TO ${d.to||0}명`:past?' · <span class="up">계약형태를 입력해 주세요</span>':""}${d.resultDate&&d.result&&d.result!=="진행중"?` · ${mdShort(d.resultDate)} ${d.result==="무산"?"무산":"성사"}`:""}${d.memo?` · ${esc(d.memo)}`:""}</div></div>
    <div class="jst">${d.status!=="예정"?dealChip(d.result):""}${d.status==="예정"?`<button class="btn sm primary" data-act="dlDone" data-id="${d.id}">미팅 완료</button>`:(!d.result||d.result==="진행중")?`<button class="btn sm primary" data-act="dlResult" data-id="${d.id}">계약형태 입력</button>`:""}<button class="btn sm" data-act="dlEdit" data-id="${d.id}" aria-label="수정">✎</button></div></div>`;}
 function vSales(){const brs=salesVisBR();
-  const f=S.ui.salesBr||"전체";const sc=limited()?goalSc():(GOAL_SC.includes(f)?f:"전체");const g=SG(sc);const st=salesStat(undefined,sc);const L=salesList().filter(d=>f==="전체"||d.branch===f);const fs=salesStat(L,sc);
+  const f="전체";const sc="전체";const g=SG(sc);const st=salesStat(undefined,sc);const L=salesList().filter(d=>f==="전체"||d.branch===f);const fs=salesStat(L,sc);
   const rate=g.deal?pct(fs.deal,g.deal):0;
   const byMgr={};L.forEach(d=>{const m=byMgr[d.mgr]=byMgr[d.mgr]||{meet:0,to:0,deal:0};if(d.status!=="예정"&&inGoal(d.meetDate,sc))m.meet++;if(DEAL_TYPES.includes(d.result)&&inGoal(d.resultDate||d.meetDate,sc)){m.deal++;m.to+=+d.to||0;}});
   return ph("영업성과",`미팅 일정 → 미팅 후 TO → 계약형태(도급·채용대행·일용직)까지 기록합니다. ${limited()?`${myBr()} 지사와 본사 자료가 보입니다.`:"본사는 전체 지사가 보입니다."}`,`<button class="btn primary" data-act="dlNew">+ 미팅 등록</button>`)+
   `<div class="banner">목표 기간 <b>${mdShort(g.from)} ~ ${mdShort(g.due)}</b> · ${st.dueLeft>=0?`기한까지 <b>D-${st.dueLeft}</b>`:`<span class="up">기한 ${-st.dueLeft}일 지남</span>`}${S.role==="ceo"?' · <button class="chip vis" style="border:0;cursor:pointer" data-act="tab" data-v="goal">목표·기한 바꾸기</button>':""}</div>
-  <div class="subtabs">${["전체",...brs].map(x=>`<button data-act="salesBr" data-v="${x}" aria-pressed="${x===f}">${x}</button>`).join("")}</div>
   <div class="grid g4" style="margin-bottom:14px">
    <div class="card kpi">${ring(g.meet?pct(fs.meet,g.meet):0)}<div><span>미팅 완료</span><b>${fs.meet} / ${g.meet||"-"}회</b><span>예정 ${fs.meetPlan}회 더</span></div></div>
    <div class="card kpi">${ring(g.to?pct(fs.to,g.to):0)}<div><span>미팅으로 확보한 TO <small class="sub">계약된 건만</small></span><b>${num(fs.to)} / ${g.to||"-"}명</b><span>협의 중 TO ${num(fs.meetTo)}명 (계약되면 반영)</span></div></div>
@@ -2056,7 +2074,7 @@ function getPath(p){if(!p)return null;if(p.startsWith("hcid:"))return findHcRow(
 const rowOf=p=>getPath(String(p).replace(/\.cur$/,""));
 const hasRoster=r=>!!(r&&Array.isArray(r.people)&&r.people.length);
 /* 채용 담당: 관리담당과 다른 사람이 뽑아 온 경우 업체 인원을 사람별로 나눠 보기 */
-const REC_NAMES=()=>[...new Set([...IV_MGRS,"정훈","정태균","서영은","최지웅"])];
+const REC_NAMES=()=>[...new Set([...IV_MGRS,"최지웅"])];
 function recPick(j){const ms=mgrNames({mgr:j.mgr||mgrOfCo(j.co)});const cur=jRec(j);const one=ms.length===1;const other=cur&&!ms.includes(cur)?cur:"";
   const btn=(n,on)=>`<button type="button" data-act="jRec" data-id="${j.id}" data-v="${esc(n)}" aria-pressed="${on}">${esc(n)}</button>`;
   return `<div class="recpick"><small>채용</small><span class="seg" role="group" aria-label="${esc(j.name)} 채용 담당 (한 명만)">${ms.map(n=>btn(n,cur===n||(one&&!cur))).join("")}${other?btn(other,true):""}</span><select data-jrec="${j.id}" aria-label="다른 채용 담당 고르기"><option value="">${other?"바꾸기":"+ 다른 사람"}</option>${REC_NAMES().filter(n=>!ms.includes(n)&&n!==other).map(n=>`<option>${n}</option>`).join("")}</select>${!cur&&!one?'<span class="chip late">한 명 골라 주세요</span>':""}</div>`;}
@@ -2287,6 +2305,7 @@ document.addEventListener("submit",e=>{if(e.target.id!=="mform")return;e.prevent
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="arMemoIn"){e.preventDefault();document.querySelector('[data-act="arMemoAdd"]').click();return;}if(e.key==="Escape"&&modalSubmit!==undefined&&document.querySelector(".overlay"))guardClose();});
 document.addEventListener("click",e=>{{const df=e.target.closest("a.dfile");if(df){e.preventDefault();openDocFile(df.dataset.id,+df.dataset.i);return;}}
   const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act,v=el.dataset.v;
+  {const sec=el.closest("[data-hcb]");if(sec)S.ui.hcBr=sec.dataset.hcb;}
   if(a==="closeBg"){if(e.target===el)guardClose();return;}
   const keepModal=["evDel","evEdit","arDel"];
   const H={
@@ -2308,7 +2327,7 @@ document.addEventListener("click",e=>{{const df=e.target.closest("a.dfile");if(d
     adPB:()=>adPBForm((S.ui.adWk||iso(TODAY)).slice(0,7)),adWP:()=>{S.ui.adWP=v;S.ui.adWAll=false;},adWAll:()=>{S.ui.adWAll=!S.ui.adWAll;},adPerson:()=>{S.ui.adView="person";S.ui.adP=v;},adPMon:()=>{const [y,m]=(S.ui.adPM2||ym(TODAY)).split("-").map(Number);const x=ym(new Date(y,m-1+(+v),1));S.ui.adPM2=x>ym(TODAY)?ym(TODAY):x;},adView:()=>S.ui.adView=v,adPM:()=>S.ui.adPM=v,adBr:()=>S.ui.adBr=v,
     adWk:()=>{const ws=Object.keys(S.adw).sort();const i=ws.indexOf(S.ui.adWk)+(+v);if(ws[i])S.ui.adWk=ws[i];},
     adUp:()=>adUploadForm(),adCell:()=>adCellForm(+el.dataset.r,+el.dataset.d,el.dataset.b),adAlias:()=>adAliasForm(),
-    adAddCo:()=>{const name=v||prompt("업체 이름");if(!name)return;const w=S.ui.adWk,br=S.ui.adBr;S.adw[w]=S.adw[w]||{};(S.adw[w][br]=S.adw[w][br]||[]).push({co:name,d:Array.from({length:7},emptyDay)});toast(name+" 추가");},
+    adAddCo:()=>{const name=v||prompt("업체 이름");if(!name)return;const w=S.ui.adWk,br=el.dataset.b||(BRANCHES.includes(S.ui.adBr)?S.ui.adBr:adBrOfCo(name));S.adw[w]=S.adw[w]||{};(S.adw[w][br]=S.adw[w][br]||[]).push({co:name,d:Array.from({length:7},emptyDay)});toast(name+" 추가");},
     adNoAd:()=>adNoAdModal(),
     adNewWk:()=>{const ws=Object.keys(S.adw).sort().filter(x=>!S.adwSample[x]);const last=ws[ws.length-1];const nw=iso(addDays(new Date(last),7));if(S.adw[nw]&&!S.adwSample[nw]){S.ui.adWk=nw;return;}delete S.adwSample[nw];S.adw[nw]={};Object.entries(S.adw[last]).forEach(([b,rs])=>S.adw[nw][b]=rs.map(r=>({co:r.co,d:Array.from({length:7},emptyDay)})));S.ui.adWk=nw;toast(wkLabel(nw)+" 주를 만들었습니다 (업체 목록 그대로)");},
     adNote:()=>toast("실제 허브의 엑셀 올리기 기능이 그대로 들어갑니다"),
