@@ -537,7 +537,7 @@ let loadT=null;
 /* 업로드 직전 최신 내용 불러오기 (덮어쓰기 방지) */
 async function hubRefresh(){clearTimeout(syncT);if(dirty&&!syncing)await sync();while(syncing)await new Promise(r=>setTimeout(r,150));await loadAll(true);}
 /* 새 버전 자동 적용: GitHub에 새 index.html이 올라오면 열려 있는 화면도 스스로 새로고침 (입력 중일 때는 기다림) */
-const HUB_BUILD="1796390000";
+const HUB_BUILD="1796395000";
 /* 날짜가 바뀌었으면 (화면을 며칠 켜 둔 채 쓰는 경우) 새로고침해서 오늘 날짜로 맞춤 */
 function checkDay(){const n=new Date();n.setHours(0,0,0,0);if(n.getTime()===TODAY.getTime())return false;
   if(!document.querySelector(".overlay")&&!dirty&&!syncing&&!typing()){toast("날짜가 바뀌어 오늘 기준으로 다시 불러옵니다…");setTimeout(()=>location.reload(),600);}else setTimeout(checkDay,5000);return true;}
@@ -770,7 +770,7 @@ function attribute(rows,key){ // key: mgr|sales
     if(key==="mgr"&&r._att&&r._w){const add=(n,v)=>{if(!v)return;m[n]=m[n]||{cur:0,base:0};m[n].cur+=v;m[n].base+=v;};const rc=recCounts(r);let c=+r.cur||0;
       Object.keys(rc).forEach(n=>{const v=Math.min(rc[n].cur,c);add(n,v);c-=v;});const W=Object.entries(r._w),tot=W.reduce((a,x)=>a+x[1],0);
       if(c>0&&tot>0){const q=W.map(([n,x])=>({n,e:c*x/tot}));q.forEach(o=>o.f=Math.floor(o.e));let left=c-q.reduce((a,o)=>a+o.f,0);q.sort((a,b)=>(b.e-b.f)-(a.e-a.f)).forEach(o=>{if(left>0){o.f++;left--;}add(o.n,o.f);});}
-      else add(r.mgr||"미정",c);return;}
+      else add(mgrs(r).length===1?mgrs(r)[0]:"미지정",c);return;}
     if(key==="mgr"){const rc=recCounts(r);const ks=Object.keys(rc);if(ks.length){let c=+r.cur||0,b=+r.base||0;ks.forEach(n=>{m[n]=m[n]||{cur:0,base:0};const v=rc[n];const vc=Math.min(v.cur,c),vb=Math.min(v.base,b);m[n].cur+=vc;m[n].base+=vb;c-=vc;b-=vb;});
         const sp=r.splits?Object.fromEntries(Object.entries(r.splits).map(([n,v])=>[n,Math.max(0,(+v||0)-((rc[n]&&rc[n].cur)||0))])):null;
         r=Object.assign({},r,{cur:c,base:b,splits:sp,bsplits:null});}const ms=mgrs(r);const sp=r.splits||{};const sum=ms.reduce((s,n)=>s+(+sp[n]||0),0);
@@ -779,7 +779,10 @@ function attribute(rows,key){ // key: mgr|sales
         if(bs&&bsum===B&&r.bsplits)ms.forEach(n=>m[n].base+=+bs[n]||0);
         else{let left=B;ms.forEach((n,j)=>{const v=j===ms.length-1?left:Math.round(B*(+sp[n]||0)/(sum||1));m[n].base+=v;left-=v;});}
         return;}
-      const k=r.mgr||"미정";m[k]=m[k]||{cur:0,base:0};m[k].cur+=+r.cur||0;m[k].base+=+r.base||0;}
+      /* 담당이 2명 이상인데 나눈 숫자가 합계와 안 맞거나 없음: 나눠 적은 만큼만 각자에게, 나머지는 '미지정' (이름을 '/'로 묶어 한 줄로 세지 않음) */
+      if(ms.length>1){let c=+r.cur||0,b=+r.base||0;const bs=r.bsplits||{};ms.forEach(n=>{const v=Math.min(Math.max(0,+sp[n]||0),c);const vb=Math.min(Math.max(0,r.bsplits?(+bs[n]||0):v),b);if(v||vb){m[n]=m[n]||{cur:0,base:0};m[n].cur+=v;m[n].base+=vb;}c-=v;b-=vb;});
+        if(c||b){m["미지정"]=m["미지정"]||{cur:0,base:0};m["미지정"].cur+=c;m["미지정"].base+=b;}return;}
+      const k=ms.length===1?ms[0]:"미지정";m[k]=m[k]||{cur:0,base:0};m[k].cur+=+r.cur||0;m[k].base+=+r.base||0;}
     else{const k=r.sales||"(없음)";m[k]=m[k]||{cur:0,base:0};m[k].cur+=+r.cur||0;m[k].base+=+r.base||0;}
   });return m;}
 /* ---------- TO 실제 충원 계산 ----------
