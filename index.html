@@ -212,6 +212,7 @@ tr.dragging td{opacity:.45}tr.dropto td{box-shadow:inset 0 3px 0 var(--brand)}
 .realbn{background:#FFF4D6;border-bottom:1px solid #F0D58A;color:#6B4E00;font-size:13px;font-weight:600;padding:7px 16px;text-align:center}
 .lvtag{color:var(--late,#c62828);font-weight:700}.cal .ev.lvev{background:var(--late-soft,#fdecec);color:var(--ink,#222)}@media (max-width:620px){.cal .ev.lvev{display:block;font-size:10.5px}}
 .split .unasg{color:var(--late,#c62828);font-weight:600;font-size:11px;border:0;background:none;cursor:pointer;text-decoration:underline;padding:2px 0;text-align:left}
+.tteq{table-layout:fixed;width:100%}.tteq th{white-space:normal;word-break:keep-all}.tteq td .task{white-space:normal;word-break:break-all;overflow:hidden}
 .hcsech{font-size:17px;margin:22px 0 8px;padding-top:12px;border-top:2px solid var(--line)}.hcsec:first-child .hcsech{border-top:0;padding-top:0;margin-top:0}
 .recgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin-top:8px}.recgrid label{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:13px}.recgrid select{font-size:12.5px;padding:2px 4px;width:auto}
 .hcalltbl tr.gh td{background:var(--brand-soft,#eef2f8);text-align:left;padding:8px 10px}
@@ -539,7 +540,7 @@ let loadT=null;
 /* 업로드 직전 최신 내용 불러오기 (덮어쓰기 방지) */
 async function hubRefresh(){clearTimeout(syncT);if(dirty&&!syncing)await sync();while(syncing)await new Promise(r=>setTimeout(r,150));await loadAll(true);}
 /* 새 버전 자동 적용: GitHub에 새 index.html이 올라오면 열려 있는 화면도 스스로 새로고침 (입력 중일 때는 기다림) */
-const HUB_BUILD="1796290000";
+const HUB_BUILD="1796380000";
 /* 날짜가 바뀌었으면 (화면을 며칠 켜 둔 채 쓰는 경우) 새로고침해서 오늘 날짜로 맞춤 */
 function checkDay(){const n=new Date();n.setHours(0,0,0,0);if(n.getTime()===TODAY.getTime())return false;
   if(!document.querySelector(".overlay")&&!dirty&&!syncing&&!typing()){toast("날짜가 바뀌어 오늘 기준으로 다시 불러옵니다…");setTimeout(()=>location.reload(),600);}else setTimeout(checkDay,5000);return true;}
@@ -954,9 +955,60 @@ function vHCAll(mine){const CEO=canSales()&&!!S.ui.showSales;const d=iso(TODAY);
   const side=(title,m)=>`<div class="card"><h3>${title}</h3><table class="x"><thead><tr><th>담당자</th><th>현재</th><th>기준</th><th>증감</th></tr></thead><tbody>${Object.entries(m).filter(([k,v])=>v.cur||v.base).sort((a,b)=>b[1].cur-a[1].cur).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${v.cur}</td><td class="num">${v.base}</td><td>${diff(v.cur-v.base)}</td></tr>`).join("")}<tr class="tot"><td>합계</td><td>${sc}</td><td>${sb}</td><td>${diff(sc-sb)}</td></tr></tbody></table><p class="sub" style="margin:6px 0 0">전 지사·분류 합산 · 일용직은 오늘(${mdShort(d)}) 출근 체크 인원</p></div>`;
   html+=`<div>${side("관리담당자별 (전체)",attribute(allA,"mgr"))}${CEO?side("영업담당자별 (전체) 🔒",attribute(allA,"sales")):""}</div></div>`;
   return html;}
-function vHC(){const tabs=visHC().filter(t=>(S.hc[t]||[]).length);if(!tabs.length)return ph("현재 인원 현황","")+'<div class="empty">아직 등록된 표가 없습니다.</div>';
-  const G=hcGrand();
-  return tabs.map((t,i)=>`<section data-hcb="${t}" class="hcsec">${i?`<h2 class="hcsech">${t} <small class="sub">${(()=>{const tt=hcTot(t);return tt.daily?`오늘 출근 ${tt.cur} / 보유 ${tt.pool}명`:tt.cur+"명";})()}</small></h2>`:""}${vHCOne(t,i===0,G)}</section>`).join("");}
+/* 현재 인원 현황: 본사·천안·아산 표를 합쳐 도급 / 일용직 / 채용대행 세 표로 보여 주고, '지사' 칸으로 구분 (본사 → 천안 → 아산 순) */
+const HC_KINDS=[["도급",["본사","천안","아산"]],["일용직",["일용직"]],["채용대행",["채용대행"]]];
+const brRank=b=>{const i=BRANCHES.indexOf(b);return i<0?9:i;};
+function hcKindGroups(tabs){const L=[];tabs.forEach(t=>(S.hc[t]||[]).forEach((g,gi)=>{if(visG(g))L.push({t,gi,g,br:BRANCHES.includes(g.branch)?g.branch:(BRANCHES.includes(t)?t:"본사")});}));
+  return L.sort((a,b)=>brRank(a.br)-brRank(b.br)||HC_TABS.indexOf(a.t)-HC_TABS.indexOf(b.t)||a.gi-b.gi);}
+/* 줄을 다른 지사로 옮기기 (같은 종류 안에서) */
+function hcSetBr(tab,gi,i,nb){const g=(S.hc[tab]||[])[gi];if(!g||!g.rows[i]||!BRANCHES.includes(nb))return;const kind=HC_KINDS.find(k=>k[1].includes(tab));if(!kind)return;
+  let tt,tg;if(kind[0]==="도급"){tt=nb;S.hc[tt]=S.hc[tt]||[];tg=S.hc[tt][0];if(!tg){tg={name:nb+" 도급",branch:nb,rows:[]};S.hc[tt].push(tg);}}
+  else{tt=tab;tg=S.hc[tt].find(x=>x.branch===nb);if(!tg){tg={name:nb+" "+tab,branch:nb,rows:[]};if(g.daily)tg.daily=true;S.hc[tt].push(tg);}}
+  if(tg===g)return;const n=g.rows.length;const [row]=g.rows.splice(i,1);const map={};for(let k=0;k<n;k++)map[k]=k<i?k:k===i?-1:k-1;hcReindex(tab,gi,map);
+  if(!row.id)row.id=uid();tg.rows.push(row);toast(`${row.co} → ${nb}로 옮겼습니다`);}
+function vHC(){const G=hcGrand();const canHC=true,ed=!!S.ui.hcEdit;const CEO=canSales()&&!!S.ui.showSales;
+  let html=ph("현재 인원 현황",`도급 · 일용직 · 채용대행 세 표로 봅니다. '지사' 칸으로 본사·천안·아산을 구분합니다 · 담당자가 2명 이상이면 칸을 나눠 인원을 적을 수 있습니다. 증감은 '${esc(baseLbl())}' 대비.`,
+   `${canSales()?`<button class="btn" data-act="hcSales" aria-pressed="${!!S.ui.showSales}">${S.ui.showSales?"🔓 영업담당자 숨기기":"🔒 영업담당자 보기"}</button>`:""}${!ed?'<button class="btn" data-act="hcXlsx" title="종이로 뽑아 보기 좋게 엑셀로 내려받기">⬇ 엑셀로 받기</button>':""}${!ed?'<button class="btn" data-act="rosterUp">명단 엑셀 올리기</button>':""}<button class="btn ${ed?"vis":""}" data-act="hcEdit">${ed?"수정 마치기":"✎ 수정하기"}</button>`)+
+   `<div class="card" style="margin-bottom:12px"><b>전체 ${num(G.cur)}명</b> <span class="sub">· 도급 ${num(G.do)} · 일용직(오늘 출근) ${num(G.il)} · 채용대행 ${num(G.ch)} · 기준 ${num(G.base)} → ${diff(G.cur-G.base)}</span></div>`;
+  if(ed)html+=`<div class="banner">수정 중 — 칸을 바꾸면 합계·증감·오른쪽 요약이 바로 다시 계산됩니다. '지사' 칸을 바꾸면 그 줄이 그 지사로 옮겨집니다. '타 지사 집계'에 체크한 줄은 표에는 그대로 보이고 합계에서만 빠집니다.</div>`;
+  HC_KINDS.forEach(([kn,tabs])=>{const GL=hcKindGroups(tabs);if(!GL.length)return;html+=vHCKind(kn,GL,ed,CEO);});
+  return html;}
+function vHCKind(kn,GL,ed,CEO){const isD=kn==="일용직";
+  const rowsAll=GL.flatMap(x=>x.g.rows.map((r,i)=>({r,i,x})));const act=rowsAll.filter(o=>!o.r.excluded);
+  const val=o=>isD?attRow(o.r):o.r;const c=act.reduce((s,o)=>s+(+o.r.cur||0),0),bs=act.reduce((s,o)=>s+(+o.r.base||0),0);
+  const head=isD?(()=>{const at=attTot(GL.map(x=>x.g));return `오늘 출근 ${at.n} / 보유 ${at.pool}명`;})():`${num(c)}명`;
+  let html=`<h2 class="hcsech">${kn} <small class="sub">${head}</small></h2>`;
+  if(isD&&!ed){const at=attTot(GL.map(x=>x.g));const d=attDate();html+=`<p class="sub" style="margin:0 0 6px">총 투입 인원에는 <b>오늘 출근 체크한 사람만</b> 들어갑니다. 체크하지 않은 업체는 0명으로 셉니다.</p><div class="card attbar"><div class="tools"><button class="btn sm" data-act="attDay" data-v="-1" aria-label="전날">◀</button><input type="date" class="btn sm" data-ui="attDate" value="${d}" aria-label="출근 날짜"><button class="btn sm" data-act="attDay" data-v="1" aria-label="다음날">▶</button><button class="btn sm" data-act="attDay" data-v="0">오늘</button></div>
+   <div class="attsum"><span>${mdShort(d)} (${DOW[new Date(d).getDay()]}) 출근</span><b>${at.n}<small>명</small></b><span class="sub">보유 ${at.pool}명 · 체크한 업체 ${at.done}/${at.all}</span></div></div><p class="sub" style="margin:-4px 0 10px">합계인원은 보유 인원(명단)입니다. 매일 바꾸지 말고 '출근' 칸을 눌러 그날 나온 사람만 체크하세요.</p>`;}
+  html+=`<div class="layout"><div>`;
+  if(ed)html+=`<div class="tools" style="margin-bottom:8px"><span class="sub">줄 추가:</span>${GL.map(x=>`<button class="btn sm" data-act="hcAdd" data-hcb="${x.t}" data-g="${x.gi}">+ ${esc(x.br)}${GL.filter(y=>y.br===x.br).length>1?` (${esc(x.g.name)})`:""}</button>`).join("")}</div>`;
+  if(!rowsAll.length){html+=`<div class="empty">아직 등록된 업체가 없습니다.${ed?"":" '수정하기'를 눌러 추가하세요."}</div>`;}
+  else{
+    if(!ed)html+=`<div class="mlist only-m">${rowsAll.map(({r,i,x})=>{const p=`hc.${x.t}.${x.gi}.rows.${i}`;const d=(+r.cur||0)-(+r.base||0);return `<div class="mi ${r.excluded?"mx":""}"><div class="mt"><span class="chip mute">${esc(x.br)}</span> <button class="colink" data-act="hcPpl" data-p="${p}"><b>${esc(r.co)}</b></button>${rosterBadge(r)}${r.isNew?' <span class="chip vis">신규</span>':""}${r.excluded?exclTag(r):""}<div class="sub">${esc(r.gubun)} · 관리 ${mgrCell(r)}${CEO&&r.sales?` · 영업 ${esc(r.sales)}`:""}</div>${recSplitHtml(r)}</div><div class="mv">${isD?attCell(r,p,hcRowRO(p)):""}<b>${num(r.cur)}</b><span class="sub">${isD?"보유 · ":""}기준 ${num(r.base)} · ${diff(d)}</span></div></div>`}).join("")}<div class="mi mtot"><div class="mt"><b>합계</b></div><div class="mv"><b>${num(c)}</b><span class="sub">기준 ${num(bs)} · ${diff(c-bs)}</span></div></div></div>`;
+    html+=`<div class="tw ${ed?"":"only-d"}"><table class="x"><thead><tr><th>순번</th><th>지사</th><th>구분</th>${CEO?"<th>영업담당자 🔒</th>":""}<th>관리담당자</th><th>업체</th><th>${isD?"보유 인원":"합계인원"}</th>${isD&&!ed?`<th>${mdShort(attDate())} 출근</th>`:""}<th>${esc(baseLbl())}</th><th>증감</th>${ed?"<th>타 지사 집계</th><th></th>":""}</tr></thead><tbody>`;
+    let n=0;
+    rowsAll.forEach(({r,i,x})=>{const p=`hc.${x.t}.${x.gi}.rows.${i}`;const ms=mgrs(r);n++;const len=x.g.rows.length;
+      const tag=(r.isNew?' <span class="chip vis">신규</span>':"")+(r.excluded?exclTag(r," · 합계 제외"):"");
+      let curCell=`${num(r.cur)}`,baseCell=num(r.base);
+      if(ms.length<=1&&!ed){const L=recSplit(r);if(L)curCell=`<div class="split"><b>${num(r.cur)}</b>${L.map(y=>`<span${y.own?"":' class="recm"'}>${esc(y.n)}<b>${y.c}</b></span>`).join("")}</div>`;}
+      if(ms.length>1){const sp=r.splits||{};
+        curCell=ed?`<div class="split">${inpS(p+".cur",r.cur,"합계")}${ms.map(m=>`<span>${esc(m)} ${inpS(p+".splits."+m,sp[m]??"","")}</span>`).join("")}</div>`:hcMultiCell(r,p,ms,sp);
+      }else if(ed)curCell=hasRoster(r)?`<b>${num(r.cur)}</b><div class="sub">명단 연동</div>`:inpS(p+".cur",r.cur);
+      if(ed)baseCell=inpS(p+".base",r.base);
+      const brCell=ed?`<td><select data-hcbr="${x.t}|${x.gi}|${i}" aria-label="${esc(r.co)} 지사">${BRANCHES.map(b=>`<option ${b===x.br?"selected":""}>${b}</option>`).join("")}</select></td>`:`<td><span class="chip ${x.br==="본사"?"":"mute"}">${esc(x.br)}</span></td>`;
+      html+=`<tr data-hcb="${x.t}">`+(ed?`<td class="nowrap">${n} <button class="btn sm mv" data-act="hcMv" data-g="${x.gi}" data-i="${i}" data-v="-1" aria-label="위로" ${i===0?"disabled":""}>▲</button><button class="btn sm mv" data-act="hcMv" data-g="${x.gi}" data-i="${i}" data-v="1" aria-label="아래로" ${i===len-1?"disabled":""}>▼</button></td>`:`<td>${n}</td>`)+brCell+
+        (ed?["gubun",...(CEO?["sales"]:[]),"mgr","co"].map(k=>`<td><input data-set="${p}.${k}" value="${esc(r[k])}" aria-label="${k}" style="min-width:${k==="co"?150:k==="gubun"?90:70}px"></td>`).join("")
+           :`<td>${esc(r.gubun)}</td>${CEO?`<td>${esc(r.sales)}</td>`:""}<td>${mgrCell(r)}</td><td class="l"><button class="colink" data-act="hcPpl" data-p="${p}" title="근무자 명단 보기">${esc(r.co)}</button>${rosterBadge(r)}${tag}</td>`)+
+        `<td class="cur num">${curCell}</td>${isD&&!ed?`<td class="num">${attCell(r,p,hcRowRO(p))}</td>`:""}<td class="num">${baseCell}</td><td class="num">${diff((+r.cur||0)-(+r.base||0))}</td>`+
+        (ed?`<td><input type="checkbox" data-set="${p}.excluded" data-type="bool" ${r.excluded?"checked":""} aria-label="다른 지사 집계"></td><td><button class="btn sm danger" data-act="hcDel" data-g="${x.gi}" data-i="${i}">삭제</button></td>`:"")+`</tr>`;});
+    const gat=isD&&!ed?attTot(GL.map(x=>x.g)):null;
+    html+=`<tr class="tot"><td colspan="${CEO?6:5}">합계</td><td>${num(c)}</td>${gat?`<td>${gat.n}</td>`:""}<td>${num(bs)}</td><td>${diff(c-bs)}</td>${ed?"<td></td><td></td>":""}</tr></tbody></table></div>`;}
+  const all=act.map(val);const ST={cur:all.reduce((s,r)=>s+(+r.cur||0),0),base:all.reduce((s,r)=>s+(+r.base||0),0)};const bym=attribute(all,"mgr"),bys=attribute(all,"sales");
+  const sideT=(title,m)=>`<div class="card"><h3>${title}</h3><table class="x"><thead><tr><th>담당자</th><th>현재</th><th>기준</th><th>증감</th></tr></thead><tbody>${Object.entries(m).filter(([k,v])=>v.cur||v.base).sort((a,b)=>b[1].cur-a[1].cur).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${v.cur}</td><td class="num">${v.base}</td><td>${diff(v.cur-v.base)}</td></tr>`).join("")}<tr class="tot"><td>합계</td><td>${ST.cur}</td><td>${ST.base}</td><td>${diff(ST.cur-ST.base)}</td></tr></tbody></table>${isD?`<p class="sub" style="margin:6px 0 0">${mdShort(attDate())} 출근 체크한 인원 기준 (보유 인원 아님)</p>`:""}</div>`;
+  html+=`</div><aside class="side">
+   <div class="card"><h3>${kn} 지사별 합계</h3><table class="x"><thead><tr><th>지사</th><th>현재</th><th>기준</th><th>증감</th></tr></thead><tbody>${BRANCHES.filter(b=>GL.some(x=>x.br===b)).map(b=>{const a=act.filter(o=>o.x.br===b).map(val);const cc=a.reduce((s,r)=>s+(+r.cur||0),0),bb=a.reduce((s,r)=>s+(+r.base||0),0);return `<tr><td>${b}</td><td>${cc}</td><td>${bb}</td><td>${diff(cc-bb)}</td></tr>`}).join("")}<tr class="tot"><td>총 합계</td><td>${ST.cur}</td><td>${ST.base}</td><td>${diff(ST.cur-ST.base)}</td></tr></tbody></table>${isD?`<p class="sub" style="margin:6px 0 0">${mdShort(attDate())} 출근 체크 인원</p>`:""}</div>
+   ${sideT("관리담당자별",bym)}${CEO?sideT("영업담당자별 🔒",bys):""}</aside></div>`;
+  return html;}
 function vHCOne(b,first,G){
   const groups=S.hc[b],canHC=groups.some(canEditG),ed=S.ui.hcEdit&&canHC,edAll=ed;const CEO=canSales()&&!!S.ui.showSales;const t=hcTot(b);
   let html=ph("현재 인원 현황",`본사·천안·아산·일용직·채용대행을 한 화면에 차례로 보여 줍니다 · 엑셀 양식 그대로 · 담당자가 2명 이상이면 칸을 나눠 인원을 적을 수 있습니다. 증감은 '${esc(baseLbl())}' 대비.`,
@@ -1405,7 +1457,7 @@ function vTT(){
     html+=`<div class="tools" style="margin-bottom:10px"><button class="btn sm" data-act="ttDay" data-v="-1" aria-label="전날">◀</button><input type="date" data-ui="ttDate" value="${d}" class="btn sm"><button class="btn sm" data-act="ttDay" data-v="1" aria-label="다음날">▶</button><button class="btn sm" data-act="ttDay" data-v="0">오늘</button><b>${dd.getMonth()+1}월 ${dd.getDate()}일 (${DOW[dd.getDay()]})</b></div>`;
     const ev=ttEvents().filter(e=>e.date===d);const allday=ev.filter(e=>e.hour==null);
     if(allday.length)html+=`<div class="banner">종일: ${allday.map(e=>`<button class="task" style="display:inline-block;border:0;cursor:pointer" data-act="evEdit" data-id="${e.id}">${esc(e.staff)} · ${esc(e.title)}</button>`).join(" ")}</div>`;
-    html+=`<div class="tw"><table class="tt"><thead><tr><th>시간</th>${TT_PEOPLE().map(p=>`<th>${p}${lvTag(p,d)}${TT_MGR_ONLY.includes(p)?' <small class="sub">🔒</small>':""}</th>`).join("")}</tr></thead><tbody>`;
+    html+=`<div class="tw"><table class="tt tteq" style="min-width:${56+TT_PEOPLE().length*112}px"><colgroup><col style="width:56px">${TT_PEOPLE().map(()=>"<col>").join("")}</colgroup><thead><tr><th>시간</th>${TT_PEOPLE().map(p=>`<th>${p}${lvTag(p,d)}${TT_MGR_ONLY.includes(p)?' <small class="sub">🔒</small>':""}</th>`).join("")}</tr></thead><tbody>`;
     for(const h of TT_SLOTS){html+=`<tr class="${h%1?"half":""}"><td class="h">${hm(h)}</td>${TT_PEOPLE().map(p=>{const es=ev.filter(e=>e.hour===h&&e.staff===p);return `<td data-act="evNew" data-h="${h}" data-s="${p}" aria-label="${p} ${hm(h)}">${es.map(e=>`<button class="task" style="border:0;cursor:pointer;width:100%;text-align:left" data-act="evEdit" data-id="${e.id}">${esc(e.title)}</button>`).join("")}</td>`}).join("")}</tr>`;}
     html+=`</tbody></table></div>`;
   }else{const [y,mo]=S.ui.calYm.split("-").map(Number);const first=new Date(y,mo-1,1);const start=addDays(first,-first.getDay());
@@ -2294,7 +2346,7 @@ function setPath(path,val,type){const ks=path.split(".");let o=S;for(let i=0;i<k
   const k=ks[ks.length-1];if(type==="num")val=val===""?0:+val;else if(type==="numnull")val=val===""||+val===0?null:+val;else if(type==="bool")val=!!val;
   if(ks.includes("splits")&&val===0&&type==="num"){}o[k]=val;}
 document.addEventListener("change",e=>{const el=e.target;if(el.dataset.docfile){const d=S.docreqs.find(x=>x.id===el.dataset.docfile);uploadDocFiles(d,[...el.files]);return;}
-if(el.dataset.jrec){const j=S.joins.find(x=>x.id===el.dataset.jrec);if(j&&el.value){setJRec(j,el.value);chgNote(`${j.name}(${j.co}) 채용 ${el.value}`);notifyCeoChange("입사예정자 채용 담당 지정","join");save();toast(`${j.name} 채용 담당 — ${el.value}`);render();}return;}if(el.dataset.ui==="docMine"){S.ui.docMine=el.checked;save();render();return;}if(el.dataset.payamt){const p=S.pays.find(x=>x.id===el.dataset.payamt);if(p){p.amt=+el.value||0;notifyCeoChange("주급 금액 입력","pay");save();toast(`${p.name} 주급 ${won(p.amt)}원`);setTimeout(()=>{const y=scrollY;render();scrollTo(0,y);},0);}return;}if(el.id==="arCoSel"){S.ui.arCo=el.value;return;}if(el.id==="arMemoIn")return;if(el.id==="adFile"&&el.files[0]){adFilePicked(el.files[0]);return;}if(el.id==="payFile"&&el.files[0]){payFilePicked(el.files[0]);return;}if(el.id==="rosterFile"&&el.files[0]){rosterFilePicked(el.files[0]);return;}if(el.id==="hubImp"&&el.files[0]){hubImport(el.files[0]);el.value="";return;}
+if(el.dataset.hcbr){const [t,g,i]=el.dataset.hcbr.split("|");hcSetBr(t,+g,+i,el.value);notifyCeoChange("인원현황 지사 변경","hc");save();const y=scrollY;render();scrollTo(0,y);return;}if(el.dataset.jrec){const j=S.joins.find(x=>x.id===el.dataset.jrec);if(j&&el.value){setJRec(j,el.value);chgNote(`${j.name}(${j.co}) 채용 ${el.value}`);notifyCeoChange("입사예정자 채용 담당 지정","join");save();toast(`${j.name} 채용 담당 — ${el.value}`);render();}return;}if(el.dataset.ui==="docMine"){S.ui.docMine=el.checked;save();render();return;}if(el.dataset.payamt){const p=S.pays.find(x=>x.id===el.dataset.payamt);if(p){p.amt=+el.value||0;notifyCeoChange("주급 금액 입력","pay");save();toast(`${p.name} 주급 ${won(p.amt)}원`);setTimeout(()=>{const y=scrollY;render();scrollTo(0,y);},0);}return;}if(el.id==="arCoSel"){S.ui.arCo=el.value;return;}if(el.id==="arMemoIn")return;if(el.id==="adFile"&&el.files[0]){adFilePicked(el.files[0]);return;}if(el.id==="payFile"&&el.files[0]){payFilePicked(el.files[0]);return;}if(el.id==="rosterFile"&&el.files[0]){rosterFilePicked(el.files[0]);return;}if(el.id==="hubImp"&&el.files[0]){hubImport(el.files[0]);el.value="";return;}
   if(el.dataset.set){if(/^to\.[^.]+\.\d+\.to$/.test(el.dataset.set)){const tr=getPath(el.dataset.set.replace(/\.to$/,""));if(tr){tr.toAt=iso(TODAY);setTimeout(()=>toast("TO를 바꿔 오늘부터 입사·퇴사를 다시 셉니다 (기준일은 직접 고칠 수도 있습니다)"),50);}}const coP=/^hc\.[^.]+\.\d+\.rows\.\d+\.co$/.test(el.dataset.set);const oldCo=coP?getPath(el.dataset.set):null;const toCoM=el.dataset.set.match(/^to\.([^.]+)\.\d+\.co$/);const oldToCo=toCoM?getPath(el.dataset.set):null;setPath(el.dataset.set,el.type==="checkbox"?el.checked:el.value,el.dataset.type);
   if(toCoM&&oldToCo&&String(el.value).trim()){const b=toCoM[1];const still=(S.to[b]||[]).some(r=>coK(r.co)===coK(oldToCo))||HC_TABS.some(t=>(S.hc[t]||[]).some(g=>g.branch===b&&g.rows.some(r=>coK(r.co)===coK(oldToCo))));if(!still&&condMove(b,oldToCo,el.value))setTimeout(()=>toast("업체 이름을 바꾸면서 써 둔 채용조건도 새 이름으로 옮겼습니다"),60);}if(coP&&oldCo&&String(el.value).trim()){const others=HC_TABS.some(t=>(S.hc[t]||[]).some(g=>g.rows.some(r=>coK(r.co)===coK(oldCo))));const nn=others?0:coRename(oldCo,el.value);if(nn)toast(`업체 이름을 바꾸고, 연결된 자료 ${nn}건(채용조건·TO·입사/퇴사·계약 등)도 같이 바꿨습니다`);else if(others)toast("같은 이름의 다른 줄이 있어 연결 자료는 그대로 뒀습니다");}notifyCeoChange(`${(TABS.find(t=>t[0]===S.tab)||[,""])[1]} 수정`,S.tab);save();
     setTimeout(()=>{const a=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.set;const y=scrollY;render();scrollTo(0,y);if(a){const n=document.querySelector(`[data-set="${CSS.escape(a)}"]`);if(n)n.focus();}},0);}
