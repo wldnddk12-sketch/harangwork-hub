@@ -507,23 +507,20 @@ const HCACHE={db:null,open(){if(this.db)return Promise.resolve(this.db);return n
   async set(k,v){const db=await this.open();if(!db)return;try{db.transaction("c","readwrite").objectStore("c").put(v,k);}catch(e){}},
   async clear(){const db=await this.open();if(!db)return;try{db.transaction("c","readwrite").objectStore("c").clear();}catch(e){}}};
 let ROWS=null; /* 마지막으로 받은 서버 문서들 */
-/* 서버 사용량 줄이기: 평소에는 '바뀐 문서'만 받아옴 (전체 버전 목록 비교는 처음 한 번 + 20분마다) */
+/* 서버 사용량 줄이기: 바뀐 게 있을 때만 버전 목록을 받아 바뀐 문서만 가져옴 */
 let LAST_FULLV=0;const PENDK=new Set(); /* 실시간 알림으로 들어온 바뀐 문서 kind|key */
 const rowsMaxUp=rs=>rs.reduce((m,r)=>r.updated_at&&r.updated_at>m?r.updated_at:m,"");
 const COLS="kind,key,branch,data,version,created_at,updated_at";
-async function fetchQuick(){const since=rowsMaxUp(ROWS);if(!since)return false;
-  const t=new Date(new Date(since).getTime()-10*60e3).toISOString(); /* 기기 시계 차이를 감안해 10분 겹쳐서 */
-  const {data:ch,error:e1}=await sb.from("hub_data").select(COLS).gt("updated_at",t).limit(400);if(e1||!ch||ch.length>=400)return false;
-  const got=[...ch];const have=new Set(ch.map(r=>r.kind+"|"+r.key));const pend=[...PENDK].filter(k=>!have.has(k));PENDK.clear();
-  const byKind={};pend.forEach(k=>{const i=k.indexOf("|");(byKind[k.slice(0,i)]=byKind[k.slice(0,i)]||[]).push(k.slice(i+1));});
-  for(const [k,keys] of Object.entries(byKind))for(let i=0;i<keys.length;i+=80){const {data,error}=await sb.from("hub_data").select(COLS).eq("kind",k).in("key",keys.slice(i,i+80));if(error)return false;got.push(...data);pend.filter(x=>x.startsWith(k+"|")&&!data.some(r=>k+"|"+r.key===x)).forEach(x=>got.push({__del:x}));}
-  const m=new Map(ROWS.map(r=>[r.kind+"|"+r.key,r]));got.forEach(r=>{if(r.__del)m.delete(r.__del);else m.set(r.kind+"|"+r.key,r);});
-  const {count,error:e2}=await sb.from("hub_data").select("kind",{count:"exact",head:true});if(e2||count==null||count!==m.size)return false; /* 개수가 다르면 지워졌거나 새로 생긴 문서가 있음 → 전체 비교 */
-  ROWS=[...m.values()];return true;}
+/* 서버 지문: 문서 개수 · 버전 합 · 마지막 수정 시각. 지문이 그대로면 바뀐 게 없음 → 아무것도 안 받음.
+   지문이 다르면 버전 목록을 받아 정확히 비교 (기기 시계와 상관없이 빠짐없이 맞춤) */
+let LAST_SIG=null;
+async function hubSig(){try{const {data,error}=await sb.rpc("hub_sig");if(error||!data)return null;return [data.n,data.v,data.u].join("|");}catch(e){return null;}}
 async function fetchAll(){const ck="rows:"+ME.id;if(!ROWS){const c=await HCACHE.get(ck);if(c&&c.rows&&Date.now()-(c.at||0)<12*3600e3)ROWS=c.rows;}
-  if(!ROWS){ROWS=await fetchFull();LAST_FULLV=Date.now();HCACHE.set(ck,{at:Date.now(),rows:ROWS});return ROWS;}
-  if(LAST_FULLV&&Date.now()-LAST_FULLV<20*60e3){try{if(await fetchQuick()){HCACHE.set(ck,{at:Date.now(),rows:ROWS});return ROWS;}}catch(e){}}
-  LAST_FULLV=Date.now();PENDK.clear();
+  if(!ROWS){LAST_SIG=await hubSig();ROWS=await fetchFull();LAST_FULLV=Date.now();HCACHE.set(ck,{at:Date.now(),rows:ROWS});return ROWS;}
+  const sig=await hubSig();
+  /* 지문이 같고 실시간 알림도 없었으면 그대로 (10분에 한 번은 무조건 정확히 비교) */
+  if(sig&&sig===LAST_SIG&&!PENDK.size&&LAST_FULLV&&Date.now()-LAST_FULLV<10*60e3)return ROWS;
+  LAST_FULLV=Date.now();PENDK.clear();LAST_SIG=sig;
   /* 버전 목록만 가볍게 받아 비교 */
   const vs=[];for(let from=0;;from+=1000){const {data,error}=await sb.from("hub_data").select("kind,key,version").order("kind").order("key").range(from,from+999);if(error)throw error;vs.push(...data);if(data.length<1000)break;}
   const have=new Map(ROWS.map(r=>[r.kind+"|"+r.key,r]));const need={};let nNeed=0;
@@ -540,14 +537,27 @@ let loadT=null;
 /* 업로드 직전 최신 내용 불러오기 (덮어쓰기 방지) */
 async function hubRefresh(){clearTimeout(syncT);if(dirty&&!syncing)await sync();while(syncing)await new Promise(r=>setTimeout(r,150));await loadAll(true);}
 /* 새 버전 자동 적용: GitHub에 새 index.html이 올라오면 열려 있는 화면도 스스로 새로고침 (입력 중일 때는 기다림) */
-const HUB_BUILD="1796380000";
+const HUB_BUILD="1796390000";
 /* 날짜가 바뀌었으면 (화면을 며칠 켜 둔 채 쓰는 경우) 새로고침해서 오늘 날짜로 맞춤 */
 function checkDay(){const n=new Date();n.setHours(0,0,0,0);if(n.getTime()===TODAY.getTime())return false;
   if(!document.querySelector(".overlay")&&!dirty&&!syncing&&!typing()){toast("날짜가 바뀌어 오늘 기준으로 다시 불러옵니다…");setTimeout(()=>location.reload(),600);}else setTimeout(checkDay,5000);return true;}
 async function checkBuild(){if(checkDay())return;if(!/^\d+$/.test(HUB_BUILD))return;try{const t=await (await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"})).text();const m=t.match(/const HUB_BUILD="(\d+)"/);
   if(m&&m[1]!==HUB_BUILD){if(!document.querySelector(".overlay")&&!dirty&&!syncing&&!typing()){toast("새 버전으로 바꾸는 중…");setTimeout(()=>location.reload(),600);}}}catch(e){}}
 /* 입력칸에 글자를 치는 중이면 화면을 새로 그리지 않음 (치던 글자가 사라지지 않게) */
-function typing(){const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;if(a.type==="checkbox"||a.type==="radio"||a.type==="file"||a.type==="button")return false;return true;}
+/* 지금 '실제로 입력 중'일 때만 새로 불러오기를 미룸: 방금(8초 안) 글자를 쳤거나, 쓴 내용이 아직 저장 전일 때.
+   커서만 놓여 있는 건 입력 중이 아님 (검색 칸에 커서를 둔 채로 두면 영영 새 내용이 안 들어오던 문제) */
+let LAST_TYPE=0;["input","keydown","compositionupdate"].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||""))LAST_TYPE=Date.now();},true));
+function typing(){const a=document.activeElement;if(!a||!/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return false;if(a.type==="checkbox"||a.type==="radio"||a.type==="file"||a.type==="button")return false;
+  const idle=Date.now()-LAST_TYPE;if(idle<8000)return true;
+  const pend=a.dataset&&a.dataset.set&&a.tagName!=="SELECT"&&a.value!==a.defaultValue; /* 표 칸에 쓰고 아직 칸을 안 벗어남 */
+  if(pend){if(idle<45000)return true;try{a.blur();}catch(e){}return true;} /* 45초 넘게 그대로면 저장시키고 다음 차례에 불러옴 */
+  return false;}
+/* 실시간 알림 채널: 끊기면(절전·네트워크 전환) 자동으로 다시 연결 */
+let HUBCH=null,HUBCH_T=null;
+function hubChannel(force){try{if(HUBCH&&!force)return;if(HUBCH){try{sb.removeChannel(HUBCH);}catch(e){}HUBCH=null;}
+  HUBCH=sb.channel("hub-"+Date.now()).on("postgres_changes",{event:"*",schema:"public",table:"hub_data"},pl=>{try{const r=(pl&&(pl.new&&pl.new.kind?pl.new:pl.old))||{};if(r.kind&&r.key!=null)PENDK.add(r.kind+"|"+r.key);else LAST_FULLV=0;}catch(e){LAST_FULLV=0;}clearTimeout(loadT);loadT=setTimeout(()=>loadAll(),800);})
+    .on("postgres_changes",{event:"*",schema:"public",table:"hub_notifs",filter:`to_name=eq.${ME.name}`},()=>loadNotifs())
+    .subscribe(st=>{if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"||st==="CLOSED"){clearTimeout(HUBCH_T);HUBCH_T=setTimeout(()=>{if(ME.id)hubChannel(true);},5000);}else if(st==="SUBSCRIBED"){LAST_FULLV=0;clearTimeout(loadT);loadT=setTimeout(()=>loadAll(),500);}});}catch(e){}}
 async function loadAll(force){if(!force&&(dirty||syncing||document.querySelector(".overlay")||typing())){clearTimeout(loadT);loadT=setTimeout(()=>loadAll(),1500);return;}
   try{const rows=await fetchAll();const ver=new Map(rows.map(r=>[r.kind+"|"+r.key,r.version]));
     const y=scrollY;const keepModal=document.querySelector(".overlay");const tab=S.tab;const notifs=S.notifs||[];S=buildS(rows,S.ui);if(tab)S.tab=tab;S.notifs=notifs;
@@ -620,10 +630,10 @@ async function afterLogin(u){const [{data:p}]=await Promise.all([sb.from("profil
   const qsp=new URLSearchParams(location.search);const qt=qsp.get("tab");if(qt&&TABS.some(t=>t[0]===qt))S.tab=qt;if(qt==="ad"&&qsp.get("p")){S.ui.adView="person";S.ui.adP=qsp.get("p");}if(qt)history.replaceState(null,"",location.pathname);
   document.getElementById("main").innerHTML='<div class="empty">불러오는 중…</div>';
   if(await showCached()){loadNotifs();checkPush();loadAll().then(()=>setSyncState(""));}else{await loadAll(true);loadNotifs();checkPush();}
-  sb.channel("hub").on("postgres_changes",{event:"*",schema:"public",table:"hub_data"},pl=>{try{const r=(pl&&(pl.new&&pl.new.kind?pl.new:pl.old))||{};if(r.kind&&r.key!=null)PENDK.add(r.kind+"|"+r.key);else LAST_FULLV=0;}catch(e){LAST_FULLV=0;}clearTimeout(loadT);loadT=setTimeout(()=>loadAll(),800);})
-    .on("postgres_changes",{event:"*",schema:"public",table:"hub_notifs",filter:`to_name=eq.${ME.name}`},()=>loadNotifs()).subscribe();
-  setInterval(()=>{if(document.visibilityState==="visible"){loadAll();loadNotifs();checkBuild();}},120000);
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){loadAll();loadNotifs();checkBuild();}else if(dirty&&!syncing){/* 다른 앱으로 넘어가기 전에 바로 저장 */clearTimeout(syncT);sync();}});
+  hubChannel();
+  setInterval(()=>{if(document.visibilityState==="visible"){loadAll();loadNotifs();checkBuild();}},60000);
+  window.addEventListener("online",()=>{hubChannel(true);if(dirty&&!syncing){clearTimeout(syncT);sync();}else loadAll();});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){LAST_FULLV=0;loadAll();loadNotifs();checkBuild();}else if(dirty&&!syncing){/* 다른 앱으로 넘어가기 전에 바로 저장 */clearTimeout(syncT);sync();}});
   window.addEventListener("beforeunload",e=>{if(dirty||syncing){try{clearTimeout(syncT);sync();}catch(_){}e.preventDefault();e.returnValue="아직 저장 중입니다";}});
   window.addEventListener("online",()=>{if(dirty){clearTimeout(syncT);sync();}else loadAll();});
   setTimeout(checkBuild,5000);
