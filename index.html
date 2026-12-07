@@ -537,7 +537,7 @@ let loadT=null;
 /* 업로드 직전 최신 내용 불러오기 (덮어쓰기 방지) */
 async function hubRefresh(){clearTimeout(syncT);if(dirty&&!syncing)await sync();while(syncing)await new Promise(r=>setTimeout(r,150));await loadAll(true);}
 /* 새 버전 자동 적용: GitHub에 새 index.html이 올라오면 열려 있는 화면도 스스로 새로고침 (입력 중일 때는 기다림) */
-const HUB_BUILD="1796400000";
+const HUB_BUILD="1796640000";
 /* 날짜가 바뀌었으면 (화면을 며칠 켜 둔 채 쓰는 경우) 새로고침해서 오늘 날짜로 맞춤 */
 function checkDay(){const n=new Date();n.setHours(0,0,0,0);if(n.getTime()===TODAY.getTime())return false;
   if(!document.querySelector(".overlay")&&!dirty&&!syncing&&!typing()){toast("날짜가 바뀌어 오늘 기준으로 다시 불러옵니다…");setTimeout(()=>location.reload(),600);}else setTimeout(checkDay,5000);return true;}
@@ -809,12 +809,21 @@ function toOfJoin(j){let f=null;if(j.toRef)f=toFind(j.co,j.toRef);if(!f&&j.link&
 /* 퇴사자 → TO 줄: ① 같은 사람이 입사 처리된 TO 줄 ② 퇴사자 지사의 TO ③ 전체에서 이름 비슷한 줄 */
 function toOfQuit(q){const nm=norm(q.name);const j=nm&&(S.joins||[]).find(j=>j.status==="완료"&&norm(j.name)===nm&&coScore(j.co,q.co)>0);if(j){const f=toOfJoin(j);if(f)return f;}
   const b=q.branch;if(b&&S.to&&S.to[b]){let best=null,bs=0;S.to[b].forEach((r,i)=>{const sc=coScore(q.co,r.co);if(sc>bs){bs=sc;best={b,i,r};}});if(best)return best;}
-  return toFind(q.co);}
-function toAssign(){const sig=(S.joins||[]).map(j=>j.status+j.co+j.date+(j.toRef||"")+j.name).join("|")+"#"+(S.quits||[]).map(q=>q.co+q.outDate+q.branch+q.name).join("|")+"#"+JSON.stringify(S.to).length;if(TO_CACHE&&TO_CACHE.sig===sig&&TO_CACHE.S===S)return TO_CACHE.M;
+  const f=toFind(q.co);if(f)return f;
+  /* 업체 이름이 조금 다르게 적힌 경우 (띄어쓰기·한 글자 차이·약칭) */
+  for(const bb of [b,...Object.keys(S.to||{})].filter((x,i,a)=>x&&S.to[x]&&a.indexOf(x)===i)){const i=S.to[bb].findIndex(r=>coMatch(q.co,r.co));if(i>=0)return {b:bb,i,r:S.to[bb][i]};}
+  return null;}
+/* 명단에서 퇴사일이 찍혔는데 '퇴사자 공유'에는 없는 사람도 TO 계산에 넣음 (예전 자료·직접 고친 자료) */
+function rosterQuits(){const out=[];const has=(nm,co)=>(S.quits||[]).some(q=>norm(q.name)===nm&&coMatch(q.co,co));
+  HC_TABS.forEach(t=>(S.hc[t]||[]).forEach(g=>g.rows.forEach(r=>{if(r.excluded||!hasRoster(r))return;r.people.forEach(x=>{if(!x.out)return;const nm=norm(x.name);
+    if(x.outSrc&&String(x.outSrc).startsWith("q:")&&(S.quits||[]).some(q=>"q:"+q.id===x.outSrc))return;if(has(nm,r.co))return;
+    out.push({id:"r:"+x.id,name:x.name,co:r.co,branch:BRANCHES.includes(g.branch)?g.branch:"본사",inDate:x.in||"",outDate:x.out,_roster:true});});})));return out;}
+const rosterSig=()=>{let n=0,o=0;HC_TABS.forEach(t=>(S.hc[t]||[]).forEach(g=>g.rows.forEach(r=>{if(hasRoster(r))r.people.forEach(x=>{n++;if(x.out)o+=x.out.length+String(x.name).length;});})));return n+":"+o;};
+function toAssign(){const sig=(S.joins||[]).map(j=>j.status+j.co+j.date+(j.toRef||"")+j.name).join("|")+"#"+(S.quits||[]).map(q=>q.co+q.outDate+q.branch+q.name).join("|")+"#"+JSON.stringify(S.to).length+"#"+rosterSig();if(TO_CACHE&&TO_CACHE.sig===sig&&TO_CACHE.S===S)return TO_CACHE.M;
   const M=new Map();const t=iso(TODAY);const get=f=>{const k=toKey(f.b,f.r);if(!M.has(k))M.set(k,{joins:[],quits:[]});return M.get(k);};
   (S.joins||[]).forEach(j=>{if(j.status!=="완료")return;const f=toOfJoin(j);
     if(!f)return;const d=j.date&&j.date<=t?j.date:t;if(d<toStart(f.r))return;get(f).joins.push(j);});
-  (S.quits||[]).forEach(q=>{const f=toOfQuit(q);if(!f)return;const d=q.outDate||q.inDate||"";if(!d||d<toStart(f.r)||d>t)return;get(f).quits.push(q);});
+  [...(S.quits||[]),...rosterQuits()].forEach(q=>{const f=toOfQuit(q);if(!f)return;const d=q.outDate||q.inDate||"";if(!d||d<toStart(f.r)||d>t)return;get(f).quits.push(q);});
   TO_CACHE={sig,S,M};return M;}
 function toCalc(b,r){const x=toAssign().get(toKey(b,r))||{joins:[],quits:[]};const jn=x.joins.length,qn=x.quits.length;const net=jn-qn;const to=+r.to||0;
   const jnames=new Set(x.joins.map(j=>norm(j.name)));const qNew=x.quits.filter(q=>jnames.has(norm(q.name))).length;
@@ -2271,8 +2280,18 @@ function hcPplEdit(rp,id){const r=getPath(rp);const x=r&&(r.people||[]).find(y=>
    ${isBoss()?F("채용 담당 <small class=\"sub\">팀장급 이상만 바꿀 수 있음</small>",`<select name="rec"><option value="">관리담당 (${esc(r.mgr||"-")})</option>${[...new Set([...REC_NAMES(),...STAFF])].map(n=>`<option ${recOf(x,r)===n?"selected":""}>${n}</option>`).join("")}</select>`):(recOf(x,r)?`<p class="sub">채용 담당: <b>${esc(recOf(x,r))}</b> (바꾸기는 팀장급 이상)</p>`:"")}
    ${x.out?`<p class="sub">퇴사일 ${x.out} (퇴사 등록은 '퇴사자 공유'에서 관리합니다)</p>`:""}`,
    {onSubmit:fd=>{x.name=String(fd.get("name")||"").trim()||x.name;x.phone=fmtPhone(fd.get("phone"));x.in=fd.get("in")||"";x.ins=fd.get("ins")||"";x.insDate=fd.get("insDate")||"";if(x.insDate&&!x.ins)x.ins="가입";if(fd.has("rec")){const rc=fd.get("rec")||"";if(rc)x.rec=rc;else{delete x.rec;if(x.src&&String(x.src).startsWith("j:")){const jj=S.joins.find(y=>"j:"+y.id===x.src);if(jj&&jRec(jj))x.rec="";}}}toast("저장했습니다");setTimeout(()=>hcPeopleModal(rp),0);}});}
-function hcPplDel(rp,id){const r=getPath(rp);if(!r)return;const x=(r.people||[]).find(y=>y.id===id);if(!x||!confirm(`${x.name}님을 명단에서 뺄까요? (퇴사 처리는 '퇴사자 공유'에서 하면 빨간색으로 남습니다)`))return;
-  r.people=r.people.filter(y=>y.id!==id);if(!r.people.length)delete r.people;else rosterSync(r);save();render();hcPeopleModal(rp);}
+function hcPplDel(rp,id){const r=getPath(rp);if(!r)return;const x=(r.people||[]).find(y=>y.id===id);if(!x)return;
+  if(x.out){if(!confirm(`${x.name}님(퇴사 ${x.out})을 명단에서 완전히 지울까요?`))return;hcPplWipe(rp,id);return;}
+  modal(`${esc(x.name)} — 명단에서 빼기`,`<p style="margin-top:0">${esc(r.co)} <b>${esc(x.name)}</b>님을 왜 빼는지 골라 주세요.</p>
+   <div class="field"><label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:10px"><input type="radio" name="why" value="quit" checked style="margin-top:3px"><span><b>퇴사했습니다</b><br><small class="sub">'퇴사자 공유'에 올라가고, TO 현황의 퇴사·남은 TO에 반영됩니다.</small></span></label>
+   <label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="why" value="wipe" style="margin-top:3px"><span><b>잘못 넣은 사람입니다</b><br><small class="sub">명단에서만 지웁니다. 퇴사로 세지 않습니다.</small></span></label></div>
+   <div class="row2">${F("퇴사일",inp("outDate",iso(TODAY),"date"))}${F("사유 (선택)",inp("reason",""))}</div>`,
+   {submit:"확인",onSubmit:fd=>{if(fd.get("why")==="wipe"){hcPplWipe(rp,id,true);return;}
+     const d=fd.get("outDate")||iso(TODAY);let g={};HC_TABS.forEach(t=>(S.hc[t]||[]).forEach(gg=>{if(gg.rows.includes(r))g=gg;}));const qid=uid();
+     x.out=d;x.outSrc="q:"+qid;rosterSync(r);
+     S.quits.push({id:qid,co:r.co,branch:BRANCHES.includes(g.branch)?g.branch:"본사",name:x.name,inDate:x.in||"",outDate:d,reason:String(fd.get("reason")||""),mgr:mgrOfCo(r.co),link:{hc:r.id?"hcid:"+r.id:rp},at:nowLocal(),by:me()});
+     chgNote(`${x.name}(${r.co}) 퇴사`);toast(`${x.name} 퇴사 처리 — 퇴사자 공유·TO에 반영했습니다`);setTimeout(()=>hcPeopleModal(rp),0);}});}
+function hcPplWipe(rp,id,quiet){const r=getPath(rp);if(!r)return;r.people=(r.people||[]).filter(y=>y.id!==id);if(!r.people.length)delete r.people;else rosterSync(r);if(!quiet){save();render();}setTimeout(()=>hcPeopleModal(rp),0);}
 function hcReindex(b,gi,map){const pre=`hc.${b}.${gi}.rows.`;
   const fix=L=>{if(!L||!L.hc||!L.hc.startsWith(pre))return;const rest=L.hc.slice(pre.length);const i=parseInt(rest,10);const tail=rest.slice(String(i).length);const ni=map[i];if(ni==null)return;L.hc=ni<0?"":pre+ni+tail;};
   S.joins.forEach(j=>fix(j.link));S.quits.forEach(q=>fix(q.link));}
