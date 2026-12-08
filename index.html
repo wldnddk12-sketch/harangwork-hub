@@ -244,7 +244,7 @@ tr.dragging td{opacity:.45}tr.dropto td{box-shadow:inset 0 3px 0 var(--brand)}
 .jrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed var(--line);flex-wrap:wrap}
 .jrow:first-of-type{border-top:0}.jn{min-width:0}.jst{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .jst .seg button{padding:4px 9px}
-.jday h4{margin:4px 0 8px;font-size:15px;display:flex;gap:8px;align-items:center}.jday{margin-bottom:12px}
+.jday h4{margin:4px 0 8px;font-size:15px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.jday{margin-bottom:12px}
 .wkh{font-size:16px;margin:0 0 10px}
 .pc{display:inline-block;font-size:11px;font-weight:700;line-height:1.5;padding:0 5px;margin:1px;border-radius:4px;color:#fff;background:var(--pc);white-space:nowrap}
 table.adt td.adc{cursor:pointer;min-width:74px;vertical-align:top;white-space:normal;padding:4px}
@@ -537,7 +537,7 @@ let loadT=null;
 /* 업로드 직전 최신 내용 불러오기 (덮어쓰기 방지) */
 async function hubRefresh(){clearTimeout(syncT);if(dirty&&!syncing)await sync();while(syncing)await new Promise(r=>setTimeout(r,150));await loadAll(true);}
 /* 새 버전 자동 적용: GitHub에 새 index.html이 올라오면 열려 있는 화면도 스스로 새로고침 (입력 중일 때는 기다림) */
-const HUB_BUILD="1796640000";
+const HUB_BUILD="1796720000";
 /* 날짜가 바뀌었으면 (화면을 며칠 켜 둔 채 쓰는 경우) 새로고침해서 오늘 날짜로 맞춤 */
 function checkDay(){const n=new Date();n.setHours(0,0,0,0);if(n.getTime()===TODAY.getTime())return false;
   if(!document.querySelector(".overlay")&&!dirty&&!syncing&&!typing()){toast("날짜가 바뀌어 오늘 기준으로 다시 불러옵니다…");setTimeout(()=>location.reload(),600);}else setTimeout(checkDay,5000);return true;}
@@ -2113,6 +2113,10 @@ function joinRow(j){const [cls,lbl]=JST[j.status];
    <div class="jst"><span class="chip ${cls}">${lbl}</span><div class="seg" role="group" aria-label="${esc(j.name)} 입사 결과">${["완료","보류","연기","포기"].map(s=>`<button data-act="jSet" data-id="${j.id}" data-v="${s}" aria-pressed="${j.status===s}">${s==="완료"?"입사":s}</button>`).join("")}</div><span class="jct" title="근로계약서 작성 여부"><small>계약서</small><span class="ox" role="group" aria-label="${esc(j.name)} 근로계약서">${["O","X"].map(x=>`<button data-act="jCt" data-id="${j.id}" data-v="${x}" aria-pressed="${j.ct===x}" class="${x==="O"?"o":"x"}">${x}</button>`).join("")}</span></span>${["보류","연기","포기"].includes(j.status)?(j.dbId?'<span class="chip ok">DB로 넘김</span>':`<button class="btn sm" data-act="jToDb" data-id="${j.id}">DB로 넘기기</button>`):""}<button class="btn sm" data-act="jEdit" data-id="${j.id}" aria-label="수정">✎</button></div></div>`;}
 function joinBlock(list){const byCo={};list.forEach(j=>{(byCo[j.co]=byCo[j.co]||[]).push(j);});
   return Object.entries(byCo).map(([co,js])=>`<div class="wb"><div class="wbh">&lt; ${esc(co)} &gt; <span class="sub">${js[0].mgr?"관리 "+esc(js[0].mgr)+" · ":""}${js.length}명</span></div>${js.map(joinRow).join("")}</div>`).join("");}
+/* 그날 하루 결과 숫자: 입사·보류·연기·포기·대기 (연기는 그날 예정이었다가 다른 날로 미룬 사람) */
+function jDayStat(k,js){const c=st=>js.filter(j=>j.status===st).length;const pp=(S.joins||[]).filter(j=>(j.hist||[]).some(x=>x.date===k&&x.status==="연기")).length;
+  const chip=(cls,l,n)=>`<span class="chip ${n?cls:"mute"}" style="margin-left:4px">${l} ${n}</span>`;
+  return `<span class="sub">${js.length+pp}명 입사 예정</span>${chip("ok","입사",c("완료"))}${chip("vis","보류",c("보류"))}${chip("","연기",pp)}${chip("late","포기",c("포기"))}${chip("mute","결과 대기",c("대기"))}<span class="sub" style="margin-left:6px">계약서 O ${js.filter(j=>j.ct==="O").length}</span>`;}
 function vJoin(){
   const off=S.ui.joinWk;const [a,b]=weekRange(off),[c,d]=weekRange(off+1);const t=iso(TODAY);
   const need=S.joins.filter(j=>j.date&&j.date<t&&j.status==="대기");
@@ -2120,11 +2124,11 @@ function vJoin(){
   const inR=(j,x,y)=>j.date>=x&&j.date<=y;const wk=S.joins.filter(j=>inR(j,a,b));
   const res=wk.filter(j=>j.status!=="대기");const ok=wk.filter(j=>j.status==="완료").length;
   const days=(x,y)=>{let h="";for(let i=0;i<7;i++){const k=iso(addDays(new Date(x),i));const js=S.joins.filter(j=>j.date===k);if(!js.length)continue;const dd=new Date(k);
-    h+=`<div class="jday ${k===t?"today":""}"><h4>${dd.getMonth()+1}/${dd.getDate()} (${DOW[dd.getDay()]}) ${k===t?'<span class="chip vis">오늘</span>':""}<span class="sub">${js.length}명 입사 예정</span></h4>${joinBlock(js)}</div>`;}return h||'<div class="empty">입사 예정자가 없습니다.</div>';};
+    h+=`<div class="jday ${k===t?"today":""}"><h4>${dd.getMonth()+1}/${dd.getDate()} (${DOW[dd.getDay()]}) ${k===t?'<span class="chip vis">오늘</span>':""}${jDayStat(k,js)}</h4>${joinBlock(js)}</div>`;}return h||'<div class="empty">입사 예정자가 없습니다.</div>';};
   return ph("금주 입사예정자","‘입사예정자 정보등록’에 업체·날짜·이름·연락처를 적어 넣으면 정리됩니다. 입사일 다음 날 결과를 눌러 주세요. '입사'를 누르면 인원현황 합계와 TO 실제 투입이 1씩 올라가고, 결과를 바꾸면 자동으로 되돌아갑니다.",
    `<button class="btn primary" data-act="jPaste">✎ 입사예정자 정보등록</button><button class="btn" data-act="jEdit">+ 1명 추가</button>`)+
   `<div class="jdays" role="group" aria-label="요일별 보기">${[0,1,2,3,4,5].map(i=>{const k=iso(addDays(new Date(a),i));const dd=new Date(k);const n=S.joins.filter(j=>j.date===k).length;return `<button data-act="jDay" data-v="${k}" aria-pressed="${S.ui.joinDay===k}" class="${k===t?"today":""}"><b>${DOW[dd.getDay()]}</b><small>${mdShort(k)}</small><span class="${n?"":"z"}">${n}명</span></button>`;}).join("")}${S.ui.joinDay?'<button data-act="jDay" data-v="" class="all">전체 보기</button>':""}</div>`+
-  (S.ui.joinDay?(()=>{const k=S.ui.joinDay;const dd=new Date(k);const js=S.joins.filter(j=>j.date===k);return `<div class="jday ${k===t?"today":""}" style="margin-bottom:14px"><h4>${dd.getMonth()+1}/${dd.getDate()} (${DOW[dd.getDay()]}) ${k===t?'<span class="chip vis">오늘</span>':""}<span class="sub">${js.length}명 입사 예정 · 입사 ${js.filter(j=>j.status==="완료").length} · 계약서 O ${js.filter(j=>j.ct==="O").length}</span></h4>${js.length?joinBlock(js):'<div class="empty">이날 입사 예정자가 없습니다.</div>'}</div>`;})():"")+
+  (S.ui.joinDay?(()=>{const k=S.ui.joinDay;const dd=new Date(k);const js=S.joins.filter(j=>j.date===k);return `<div class="jday ${k===t?"today":""}" style="margin-bottom:14px"><h4>${dd.getMonth()+1}/${dd.getDate()} (${DOW[dd.getDay()]}) ${k===t?'<span class="chip vis">오늘</span>':""}${jDayStat(k,js)}</h4>${js.length?joinBlock(js):'<div class="empty">이날 입사 예정자가 없습니다.</div>'}</div>`;})():"")+
   `<div class="grid g4" style="margin-bottom:14px">
    <div class="card kpi">${ring(pct(ok,res.length||0))}<div><span>이번 주 입사율</span><b>${ok} / ${res.length}명</b><span>결과가 나온 인원 기준</span></div></div>
    <div class="card"><span class="sub">이번 주 예정</span><div class="big">${wk.length}명</div><span class="sub">다음 주 ${S.joins.filter(j=>inR(j,c,d)).length}명</span></div>
