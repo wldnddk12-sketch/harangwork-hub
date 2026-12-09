@@ -244,7 +244,19 @@ tr.dragging td{opacity:.45}tr.dropto td{box-shadow:inset 0 3px 0 var(--brand)}
 .jrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed var(--line);flex-wrap:wrap}
 .jrow:first-of-type{border-top:0}.jn{min-width:0}.jst{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .jst .seg button{padding:4px 9px}
-.sdbt td{vertical-align:middle;padding:6px 5px}.sdbt input[type=date]{width:112px;min-width:0;padding:3px 3px}.sdbt select{width:auto;min-width:74px}.sdbt .tdy{display:block;margin:3px auto 0}.sdbt .sl{display:block;margin:3px auto 0;width:max-content}.sdbsum{display:inline-flex;flex-wrap:wrap;gap:6px}.sdbw{overflow-x:auto}.sdbt .ord{display:inline-flex;gap:3px;white-space:nowrap}.sdbt .ord .btn{padding:3px 7px;min-width:0}
+.sdbt td{vertical-align:middle;padding:8px 6px}.sdbt th{white-space:nowrap}.sdbt td.l{min-width:120px}
+.sdbt .dcw{display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.sdbt .dch{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:74px;height:30px;padding:0 10px;border-radius:15px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid transparent;overflow:hidden}
+.sdbt .dch.set{background:var(--brand-soft);color:var(--brand)}.sdbt .dch.set small{font-weight:500;margin-left:3px;opacity:.75}
+.sdbt .dch.emp{border:1px dashed var(--line);color:var(--muted);font-weight:500;min-width:44px;background:var(--surface)}.sdbt .dch.emp:hover{border-color:var(--brand);color:var(--brand)}
+.sdbt .dch input{position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;cursor:pointer;border:0;padding:0}
+.sdbt .dch input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.sdbt .tdy{height:30px;border-radius:15px;padding:0 12px;border:1px solid var(--brand);background:var(--surface);color:var(--brand);font-weight:600;font-size:13px;cursor:pointer}.sdbt .tdy:hover{background:var(--brand-soft)}
+.sdbt .tg{height:30px;border-radius:15px;padding:0 12px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:13px;cursor:pointer;white-space:nowrap}.sdbt .tg.on{background:var(--ok-soft);color:var(--ok);border-color:transparent;font-weight:600}
+.sdbt select{width:auto;min-width:92px;height:30px;border-radius:15px;padding:0 8px;font-size:13px}.sdbt select.s-ok{background:var(--ok-soft);color:var(--ok);border-color:transparent;font-weight:600}.sdbt select.s-vis{background:var(--vis-soft);color:var(--vis-ink);border-color:transparent;font-weight:600}.sdbt select.s-late{background:var(--late-soft);color:var(--late);border-color:transparent;font-weight:600}
+.sdbt .sl{display:block;margin:4px auto 0;width:max-content}.sdbt .ord{display:inline-flex;gap:4px;white-space:nowrap;align-items:center}.sdbt .ord .seg button{padding:4px 9px;font-size:12px}.sdbt .ord .seg button:disabled{opacity:.3;cursor:default}
+@media(max-width:760px){.sdbt .dch{min-width:64px}}
+.sdbsum{display:inline-flex;flex-wrap:wrap;gap:6px}.sdbw{overflow-x:auto}.sdbt .ord{display:inline-flex;gap:3px;white-space:nowrap}.sdbt .ord .btn{padding:3px 7px;min-width:0}
 .sdbt td.l{min-width:120px}.sdbbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}.sdbbar .per{font-weight:700;font-size:15px;margin:0 4px}
 .jday h4{margin:4px 0 8px;font-size:15px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.jday{margin-bottom:12px}
 .wkh{font-size:16px;margin:0 0 10px}
@@ -543,7 +555,7 @@ let loadT=null;
 /* 업로드 직전 최신 내용 불러오기 (덮어쓰기 방지) */
 async function hubRefresh(){clearTimeout(syncT);if(dirty&&!syncing)await sync();while(syncing)await new Promise(r=>setTimeout(r,150));await loadAll(true);}
 /* 새 버전 자동 적용: GitHub에 새 index.html이 올라오면 열려 있는 화면도 스스로 새로고침 (입력 중일 때는 기다림) */
-const HUB_BUILD="1796810000";
+const HUB_BUILD="1796820000";
 /* 날짜가 바뀌었으면 (화면을 며칠 켜 둔 채 쓰는 경우) 새로고침해서 오늘 날짜로 맞춤 */
 function checkDay(){const n=new Date();n.setHours(0,0,0,0);if(n.getTime()===TODAY.getTime())return false;
   if(!document.querySelector(".overlay")&&!dirty&&!syncing&&!typing()){toast("날짜가 바뀌어 오늘 기준으로 다시 불러옵니다…");setTimeout(()=>location.reload(),600);}else setTimeout(checkDay,5000);return true;}
@@ -2380,12 +2392,12 @@ function vSDB(){if(!canSdb())return '<div class="empty">볼 수 있는 권한이
   const chip=(c,l,n)=>`<span class="chip ${n?c:"mute"}">${l} ${n}</span>`;
   const wk=v==="week"?`<div class="jdays" style="margin-bottom:12px">${[0,1,2,3,4,5,6].map(i=>{const k=iso(addDays(new Date(a),i));const n=sdbList().filter(x=>sdbIn(x,k,k)&&(who==="전체"||x.mgr===who)).length;return `<button data-act="sdbDay" data-v="${k}" class="${k===t?"today":""}"><b>${DOW[new Date(k).getDay()]}</b><small>${mdShort(k)}</small><span class="${n?"":"z"}">${n}곳</span></button>`;}).join("")}</div>`:"";
   const row=(x,i)=>{const sale=sdbSale(x);const nx=SDB_C.find(k=>!x[k]);const need=(x.meet||x.deal==="성사")&&!sale;
-    return `<tr><td>${i+1}</td><td class="l"><b>${esc(x.co)}</b>${x.memo?`<div class="sub">${esc(x.memo)}</div>`:""}<div class="sub">${esc(x.mgr||"")} · 등록 ${mdShort(x.date)}</div></td><td class="l">${esc(x.addr||"")}</td>
-     ${SDB_C.map(k=>`<td><input type="date" value="${esc(x[k]||"")}" data-sdb="${x.id}|${k}" aria-label="${k[1]}차 연락일">${k===nx?`<button class="btn sm tdy" data-act="sdbToday" data-id="${x.id}" data-v="${k}">오늘</button>`:""}</td>`).join("")}
-     <td><input type="checkbox" ${x.mail?"checked":""} data-sdb="${x.id}|mail" aria-label="이메일 송부" style="width:auto;min-width:0"></td>
-     <td><select data-sdb="${x.id}|meet" aria-label="미팅 여부">${[["","-"],["예정","미팅 잡힘"],["완료","미팅 완료"]].map(([o,l])=>`<option value="${o}" ${o===(x.meet||"")?"selected":""}>${l}</option>`).join("")}</select></td>
-     <td><select data-sdb="${x.id}|deal" aria-label="성사 여부">${[["","-"],["성사","성사"],["무산","무산"]].map(([o,l])=>`<option value="${o}" ${o===(x.deal||"")?"selected":""}>${l}</option>`).join("")}</select>${sale?'<span class="chip ok sl" title="영업성과에 올라가 있습니다">영업성과 ✓</span>':need?`<button class="btn sm sl" data-act="sdbToSale" data-id="${x.id}">영업성과로 넘기기</button>`:""}</td>
-     <td><span class="ord"><button class="btn sm" data-act="sdbMove" data-id="${x.id}" data-v="top" title="맨 위로" aria-label="맨 위로">⤒</button><button class="btn sm" data-act="sdbMove" data-id="${x.id}" data-v="up" title="위로" aria-label="위로" ${i===0?"disabled":""}>▲</button><button class="btn sm" data-act="sdbMove" data-id="${x.id}" data-v="dn" title="아래로" aria-label="아래로" ${i===L.length-1?"disabled":""}>▼</button><button class="btn sm" data-act="sdbEdit" data-id="${x.id}" aria-label="수정">✎</button></span></td></tr>`;};
+    return `<tr><td>${i+1}</td><td class="l"><div><b>${esc(x.co)}</b>${x.memo?`<div class="sub">${esc(x.memo)}</div>`:""}<div class="sub">${esc(x.mgr||"")} · 등록 ${mdShort(x.date)}</div></div></td><td class="l">${esc(x.addr||"")}</td>
+     ${SDB_C.map(k=>{const dv=x[k]||"";const dd=dv?new Date(dv):null;return `<td><span class="dcw">${k===nx?`<button type="button" class="tdy" data-act="sdbToday" data-id="${x.id}" data-v="${k}">오늘</button>`:""}<label class="dch ${dv?"set":"emp"}" title="${dv?"눌러서 날짜 바꾸기":"날짜 고르기"}">${dv?`${mdShort(dv)}<small>${DOW[dd.getDay()]}</small>`:(k===nx?"날짜":"–")}<input type="date" value="${esc(dv)}" data-sdb="${x.id}|${k}" aria-label="${k[1]}차 연락일"></label></span></td>`;}).join("")}
+     <td><button type="button" class="tg ${x.mail?"on":""}" data-act="sdbMail" data-id="${x.id}" aria-pressed="${!!x.mail}">${x.mail?"✓ 송부":"미송부"}</button></td>
+     <td><select class="${x.meet==="완료"?"s-ok":x.meet?"s-vis":""}" data-sdb="${x.id}|meet" aria-label="미팅 여부">${[["","-"],["예정","미팅 잡힘"],["완료","미팅 완료"]].map(([o,l])=>`<option value="${o}" ${o===(x.meet||"")?"selected":""}>${l}</option>`).join("")}</select></td>
+     <td><select class="${x.deal==="성사"?"s-ok":x.deal==="무산"?"s-late":""}" data-sdb="${x.id}|deal" aria-label="성사 여부">${[["","-"],["성사","성사"],["무산","무산"]].map(([o,l])=>`<option value="${o}" ${o===(x.deal||"")?"selected":""}>${l}</option>`).join("")}</select>${sale?'<span class="chip ok sl" title="영업성과에 올라가 있습니다">영업성과 ✓</span>':need?`<button class="btn sm sl" data-act="sdbToSale" data-id="${x.id}">영업성과로 넘기기</button>`:""}</td>
+     <td><span class="ord"><span class="seg" role="group" aria-label="순서"><button type="button" data-act="sdbMove" data-id="${x.id}" data-v="top" title="맨 위로" ${i===0?"disabled":""}>맨 위</button><button type="button" data-act="sdbMove" data-id="${x.id}" data-v="up" title="위로" aria-label="위로" ${i===0?"disabled":""}>▲</button><button type="button" data-act="sdbMove" data-id="${x.id}" data-v="dn" title="아래로" aria-label="아래로" ${i===L.length-1?"disabled":""}>▼</button></span><button class="btn sm" data-act="sdbEdit" data-id="${x.id}">수정</button></span></td></tr>`;};
   return ph("영업 DB","영업일지입니다. 연락한 업체를 올리고 1~4차 연락일·이메일·미팅·성사를 표시합니다. 미팅이 잡히거나 성사되면 '영업성과'로 넘어갑니다. 대표님과 공병규·구선경만 볼 수 있습니다.",
     `<button class="btn primary" data-act="sdbNew">+ 업체 추가</button><button class="btn" data-act="sdbUpX">엑셀 올리기</button><button class="btn" data-act="sdbXlsx">엑셀 받기</button>`)+
    `<div class="sdbbar"><div class="seg" role="group" aria-label="보기 단위">${[["day","일"],["week","주"],["all","전체"]].map(([k,l])=>`<button data-act="sdbView" data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join("")}</div>
@@ -2394,7 +2406,7 @@ function vSDB(){if(!canSdb())return '<div class="empty">볼 수 있는 권한이
     <span class="sdbsum">${chip("vis","업체",L.length)}${chip("","연락",nCon)}${chip("","이메일",L.filter(x=>x.mail).length)}${chip("ok","미팅",L.filter(x=>x.meet).length)}${chip("ok","성사",L.filter(x=>x.deal==="성사").length)}</span></div>${wk}
    <div class="tw sdbw"><table class="x resp sdbt"><thead><tr><th>순번</th><th>업체명</th><th>주소</th><th>1차 연락일</th><th>2차 연락일</th><th>3차 연락일</th><th>4차 연락일</th><th>이메일 송부</th><th>미팅 여부</th><th>성사 여부</th><th>순서</th></tr></thead><tbody>
    ${L.map(row).join("")||`<tr><td colspan="11" class="sub">${v==="all"?"아직 올린 업체가 없습니다.":"이 기간에 등록하거나 연락한 업체가 없습니다. '전체'를 누르면 모든 업체가 보입니다."}</td></tr>`}</tbody></table></div>
-   <p class="sub">일·주 보기에는 그 기간에 <b>등록했거나 연락한</b> 업체가 나옵니다. 순서(⤒ ▲ ▼)는 중요한 업체를 위로 올릴 때 씁니다.</p>`;}
+   <p class="sub">일·주 보기에는 그 기간에 <b>등록했거나 연락한</b> 업체가 나옵니다. 연락일은 <b>오늘</b>을 누르거나 날짜 칸을 눌러 고릅니다. 순서(맨 위 · ▲ · ▼)는 중요한 업체를 위로 올릴 때 씁니다.</p>`;}
 function sdbForm(x){const n=!x;const ms=[...new Set([me(),...SDB_USERS,CEO_NAME].filter(Boolean))];x=x||{co:"",addr:"",memo:"",mgr:me(),date:(S.ui.sdbView==="day"&&S.ui.sdbDate)||iso(TODAY)};
   modal(n?"영업 DB — 업체 추가":"영업 DB — 수정",`<div class="row2">${F("업체명",inp("co",x.co,"text","required"))}${F("주소",inp("addr",x.addr||""))}</div>
    <div class="row3">${F("담당",sel("mgr",ms.includes(x.mgr)?ms:[x.mgr,...ms].filter(Boolean),x.mgr))}${F("등록일",inp("date",x.date||iso(TODAY),"date","required"))}${F("1차 연락일",inp("c1",x.c1||"","date"))}</div>${F("메모 (선택)",inp("memo",x.memo||"","text",'placeholder="예: 담당자 이름·연락처, 필요 인원"'))}`,
@@ -2557,7 +2569,7 @@ document.addEventListener("click",e=>{{const df=e.target.closest("a.dfile");if(d
     qM:()=>{const [y,m]=S.ui.quitYm.split("-").map(Number);S.ui.quitYm=ym(new Date(y,m-1+(+v),1));},
     sdbNew:()=>sdbForm(),sdbEdit:()=>sdbForm((S.sdb||[]).find(x=>x.id===el.dataset.id)),sdbDel:()=>{const x=(S.sdb||[]).find(y=>y.id===el.dataset.id);if(!x||!confirm(`${x.co} 을(를) 영업 DB에서 지울까요? (영업성과에 넘긴 기록은 그대로 남습니다)`))return;S.sdb=S.sdb.filter(y=>y.id!==x.id);closeModal();toast("삭제했습니다");},
     sdbView:()=>{S.ui.sdbView=v;},sdbDay:()=>{S.ui.sdbView="day";S.ui.sdbDate=v;},sdbWho:()=>{S.ui.sdbWho=v;},sdbNav:()=>{if(v==="0"){S.ui.sdbDate=iso(TODAY);return;}const d=new Date(S.ui.sdbDate||iso(TODAY));S.ui.sdbDate=iso(addDays(d,(+v)*((S.ui.sdbView||"day")==="week"?7:1)));},
-    sdbMove:()=>sdbMove(el.dataset.id,v),sdbToday:()=>{sdbSet(el.dataset.id,v,iso(TODAY));},sdbUpX:()=>sdbUpForm(),sdbXlsx:()=>sdbXlsx(),
+    sdbMove:()=>sdbMove(el.dataset.id,v),sdbMail:()=>{const x=(S.sdb||[]).find(y=>y.id===el.dataset.id);if(x)x.mail=!x.mail;},sdbToday:()=>{sdbSet(el.dataset.id,v,iso(TODAY));},sdbUpX:()=>sdbUpForm(),sdbXlsx:()=>sdbXlsx(),
     sdbToSale:()=>{const x=(S.sdb||[]).find(y=>y.id===el.dataset.id);if(!x)return;if(x.deal==="성사")sdbDealForm(x);else sdbMeetForm(x);},
     salesBr:()=>S.ui.salesBr=v,dlNew:()=>dlForm(),dlEdit:()=>dlForm(S.sales.find(x=>x.id===el.dataset.id)),
     dlDone:()=>dlDoneForm(S.sales.find(x=>x.id===el.dataset.id)),dlResult:()=>dlResultForm(S.sales.find(x=>x.id===el.dataset.id)),
