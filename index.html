@@ -244,6 +244,8 @@ tr.dragging td{opacity:.45}tr.dropto td{box-shadow:inset 0 3px 0 var(--brand)}
 .jrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed var(--line);flex-wrap:wrap}
 .jrow:first-of-type{border-top:0}.jn{min-width:0}.jst{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .jst .seg button{padding:4px 9px}
+.sdbt td{vertical-align:middle;padding:6px 5px}.sdbt input[type=date]{width:112px;min-width:0;padding:3px 3px}.sdbt select{width:auto;min-width:74px}.sdbt .tdy{display:block;margin:3px auto 0}.sdbt .sl{display:block;margin:3px auto 0;width:max-content}.sdbsum{display:inline-flex;flex-wrap:wrap;gap:6px}.sdbw{overflow-x:auto}.sdbt .ord{display:inline-flex;gap:3px;white-space:nowrap}.sdbt .ord .btn{padding:3px 7px;min-width:0}
+.sdbt td.l{min-width:120px}.sdbbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}.sdbbar .per{font-weight:700;font-size:15px;margin:0 4px}
 .jday h4{margin:4px 0 8px;font-size:15px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}.jday{margin-bottom:12px}
 .wkh{font-size:16px;margin:0 0 10px}
 .pc{display:inline-block;font-size:11px;font-weight:700;line-height:1.5;padding:0 5px;margin:1px;border-radius:4px;color:#fff;background:var(--pc);white-space:nowrap}
@@ -370,7 +372,7 @@ const monthRange=()=>({from:iso(new Date(TODAY.getFullYear(),TODAY.getMonth(),1)
 function emptyS(){return {role:ME.role,tab:"home",ui:{joinWk:0,quitYm:ym(TODAY),hcBr:"본사",toBr:"본사",hcEdit:false,toEdit:false,ttView:"day",ttDate:iso(TODAY),calYm:ym(TODAY),condBr:"전체",condQ:"",noteF:"all",invYm:ym(TODAY)},
   hc:Object.fromEntries(HC_TABS.map(t=>[t,[]])),baseLabel:"기준",to:Object.fromEntries(BRANCHES.map(b=>[b,[]])),ad:{rows:[]},events:[],conds:{},posts:[],ar:[],
   leave:{alloc:{},reqs:[]},inv:[],goal:{total:0,net:0,fill:0,collect:0,salesG:{meet:0,to:0,deal:0,...monthRange()}},goalM:{},goalRes:{},baseYm:"",joins:[],quits:[],
-  adw:{},adwSample:{},adPrice:{j:35200,jDays:2,r:146000,rDays:3,o:220000,oDays:30},adAlias:{},adAliasBr:{"천안":{"김":"김태경"}},adPersonBudget:{},adPersonBudgetM:{},adMembers:{},sales:[],pays:[],docreqs:[],contracts:[],interviews:[],blacklist:[],notifs:[]};}
+  adw:{},adwSample:{},adPrice:{j:35200,jDays:2,r:146000,rDays:3,o:220000,oDays:30},adAlias:{},adAliasBr:{"천안":{"김":"김태경"}},adPersonBudget:{},adPersonBudgetM:{},adMembers:{},sales:[],sdb:[],pays:[],docreqs:[],contracts:[],interviews:[],blacklist:[],notifs:[]};}
 /* 화면 상태(S) → 저장 단위(문서) */
 function docsOf(s){const D=new Map();const put=(kind,key,branch,data)=>D.set(kind+"|"+key,{kind,key:String(key),branch:branch||null,data});
   HC_TABS.forEach(t=>(s.hc[t]||[]).forEach((g,i)=>put("hcg",g.name,g.branch,{...g,tab:t,idx:i})));
@@ -382,7 +384,7 @@ function docsOf(s){const D=new Map();const put=(kind,key,branch,data)=>D.set(kin
   s.ar.forEach(r=>put("ar",r.id,r.branch,r));s.joins.forEach(j=>put("join",j.id,null,{...j,_ts:undefined}));s.quits.forEach(q=>put("quit",q.id,null,{...q,_ts:undefined}));
   s.inv.forEach(it=>put("inv",it.id,it.branch,it));Object.entries(s.conds).forEach(([k,v])=>put("cond",k,k.split("|")[0],v));
   {const AY=s.leave.allocY||{};const ns=new Set([...Object.keys(s.leave.alloc),...Object.values(AY).flatMap(o=>Object.keys(o||{}))]);ns.forEach(n=>{const y={};Object.entries(AY).forEach(([yy,o])=>{if(o&&o[n]!=null)y[yy]=+o[n]||0;});const has=s.leave.alloc[n]!=null;put("leave_alloc",n,brOf(n),Object.assign(has?{days:+s.leave.alloc[n]||0}:{},Object.keys(y).length?{y}:{}));});}s.leave.reqs.forEach(r=>put("leave_req",r.id,brOf(r.name),r));
-  s.sales.forEach(d=>put("sale",d.id,d.branch,d));s.pays.forEach(p=>put("pay",p.id,p.branch,p));s.docreqs.forEach(d=>put("docreq",d.id,d.branch,d));(s.contracts||[]).forEach(c=>put("ct",c.id,c.branch,c));(s.interviews||[]).forEach(v=>put("iv",v.id,v.branch,{...v,_ts:undefined}));(s.blacklist||[]).forEach(x=>put("bl",x.id,null,x));
+  s.sales.forEach(d=>put("sale",d.id,d.branch,d));s.pays.forEach(p=>put("pay",p.id,p.branch,p));s.docreqs.forEach(d=>put("docreq",d.id,d.branch,d));(s.contracts||[]).forEach(c=>put("ct",c.id,c.branch,c));(s.interviews||[]).forEach(v=>put("iv",v.id,v.branch,{...v,_ts:undefined}));(s.blacklist||[]).forEach(x=>put("bl",x.id,null,x));(s.sdb||[]).forEach(x=>put("sdb",x.id,null,x));
   const g=s.goal;put("goal","cur",null,{total:g.total,net:g.net,fill:g.fill,salesG:g.salesG,salesGB:g.salesGB||{}});put("goal_money","cur",null,{collect:g.collect});Object.entries(s.goalM||{}).forEach(([m,x])=>{const nv=v=>v==null||v===""?null:+v;put("goal","m:"+m,null,{ym:m,total:nv(x.total),net:nv(x.net),fill:nv(x.fill),br:x.br||{}});if(x.collect!=null&&x.collect!=="")put("goal_money","m:"+m,null,{ym:m,collect:+x.collect||0});});put("cfg","goalRes",null,{v:s.goalRes||{}});if(s.baseYm)put("cfg","baseYm",null,{v:s.baseYm});
   return D;}
 /* 문서 → 화면 상태 */
@@ -395,7 +397,7 @@ function buildS(rows,ui){const s=emptyS();if(ui)s.ui={...s.ui,...ui};const gs=[]
     case "adbudget":s.ad.rows.push(d);break;
     case "event":s.events.push(d);break;case "post":s.posts.push(d);break;case "ar":s.ar.push(d);break;
     case "join":s.joins.push(created_at&&!d.at?{...d,_ts:created_at}:d);break;case "quit":s.quits.push(created_at&&!d.at?{...d,_ts:created_at}:d);break;case "inv":s.inv.push(d);break;
-    case "sale":s.sales.push(d);break;case "pay":s.pays.push(d);break;case "docreq":s.docreqs.push({files:[],...d});break;case "ct":s.contracts.push(d);break;case "iv":s.interviews.push(created_at&&!d.ts?{...d,_ts:created_at}:d);break;case "bl":s.blacklist.push(d);break;
+    case "sale":s.sales.push(d);break;case "pay":s.pays.push(d);break;case "docreq":s.docreqs.push({files:[],...d});break;case "ct":s.contracts.push(d);break;case "iv":s.interviews.push(created_at&&!d.ts?{...d,_ts:created_at}:d);break;case "bl":s.blacklist.push(d);break;case "sdb":s.sdb.push(d);break;
     case "cond":s.conds[key]=d;break;case "leave_alloc":if(d.days!=null)s.leave.alloc[key]=+d.days||0;if(d.y){s.leave.allocY=s.leave.allocY||{};Object.entries(d.y).forEach(([yy,v])=>{(s.leave.allocY[yy]=s.leave.allocY[yy]||{})[key]=+v||0;});}break;case "leave_req":s.leave.reqs.push(d);break;
     case "goal":if(String(key).startsWith("m:")){const m=d.ym||key.slice(2);s.goalM[m]={...(s.goalM[m]||{}),total:d.total,net:d.net,fill:d.fill,br:d.br||{}};break;}Object.assign(s.goal,d);if(!s.goal.salesG)s.goal.salesG={meet:0,to:0,deal:0,...monthRange()};break;case "goal_money":if(String(key).startsWith("m:")){const m=d.ym||key.slice(2);s.goalM[m]={...(s.goalM[m]||{}),collect:d.collect};break;}Object.assign(s.goal,d);break;}});
   gs.sort((a,b)=>HC_TABS.indexOf(a.tab)-HC_TABS.indexOf(b.tab)||(a.idx||0)-(b.idx||0)).forEach(g=>{const {tab,idx,...rest}=g;(s.hc[tab]=s.hc[tab]||[]).push(rest);});
@@ -405,8 +407,12 @@ function buildS(rows,ui){const s=emptyS();if(ui)s.ui={...s.ui,...ui};const gs=[]
   s.role=ME.role;return s;}
 /* 권한 (서버 RLS 와 같은 규칙 — 서버가 최종 판단) */
 const isFin=()=>ME.team==="경영지원팀";
+/* 영업 DB: 대표(대표 권한자 포함)와 아래 두 사람만 보고 씀 (서버 RLS hub_sdb_ok 와 같은 기준) */
+const SDB_USERS=["공병규","구선경"];
+const canSdb=()=>ME.role==="ceo"||SDB_USERS.includes(ME.name)||(typeof isCeoMe==="function"&&typeof PROFILES!=="undefined"&&isCeoMe());
 function canRead(kind,branch){const r=ME.role,boss=r==="ceo"||r==="mgr",hq=ME.branch==="본사";
   if(kind==="ar"||kind==="goal_money")return boss;
+  if(kind==="sdb")return canSdb();
   if(kind==="event"&&branch==="팀장급")return boss||TT_MGR_ONLY.includes(ME.name);
   return true;} /* 2026-12: 지사 구분 없이 모든 직원이 전체 자료를 봄 (미수금·목표 금액만 대표·팀장) */
 function canWrite(kind,branch,data){const r=ME.role,boss=r==="ceo"||r==="mgr";
@@ -486,7 +492,7 @@ async function sync(){if(syncing){clearTimeout(syncT);syncT=setTimeout(sync,300)
       if(error){if(isNet(error))net=true;else denied=true;continue;}if(!data||!data.length){conflict=true;continue;}SNAP.delete(k);n++;}
   }catch(e){if(isNet(e))net=true;else denied=true;why=why||String(e&&e.message||e);}
   syncing=false;
-  if(n&&!CHG_SENT&&CHGK.size&&Date.now()-LAST_INPUT<15000){const L={hcg:["인원현황","hc"],to:["TO","to"],join:["입사예정자","join"],quit:["퇴사자","quit"],cond:["채용조건","cond"],post:["특이사항","notes"],event:["타임트리","tt"],adw:["광고표","ad"],adbudget:["광고 예산","ad"],sale:["영업성과","sales"],pay:["주급·가불","pay"],docreq:["서류 요청","docs"],ar:["미수금","ar"],ct:["근로계약","ct"],iv:["지원 DB","iv"],bl:["블랙리스트","bl"],inv:["계산서","inv"],leave_req:["연차","leave"],leave_alloc:["연차","leave"],goal:["목표","goal"]};
+  if(n&&!CHG_SENT&&CHGK.size&&Date.now()-LAST_INPUT<15000){const L={hcg:["인원현황","hc"],to:["TO","to"],join:["입사예정자","join"],quit:["퇴사자","quit"],cond:["채용조건","cond"],post:["특이사항","notes"],event:["타임트리","tt"],adw:["광고표","ad"],adbudget:["광고 예산","ad"],sale:["영업성과","sales"],pay:["주급·가불","pay"],docreq:["서류 요청","docs"],ar:["미수금","ar"],ct:["근로계약","ct"],iv:["지원 DB","iv"],bl:["블랙리스트","bl"],sdb:["영업 DB","sdb"],inv:["계산서","inv"],leave_req:["연차","leave"],leave_alloc:["연차","leave"],goal:["목표","goal"]};
     const ks=[...CHGK].filter(k=>L[k]);if(ks.length){const t=(L[ks[0]]||[])[1]||S.tab;notifyCeoChange([...new Set(ks.map(k=>L[k][0]))].join("·")+" 수정",t);}}
   CHG_SENT=false;CHGK.clear();
   if(net&&!denied&&!conflict){/* 인터넷이 잠깐 끊김: 화면 내용은 그대로 두고 5초 뒤 다시 저장 */dirty=true;setSyncState("연결 끊김 · 다시 저장 시도 중…");clearTimeout(syncT);syncT=setTimeout(sync,5000);return;}
@@ -537,7 +543,7 @@ let loadT=null;
 /* 업로드 직전 최신 내용 불러오기 (덮어쓰기 방지) */
 async function hubRefresh(){clearTimeout(syncT);if(dirty&&!syncing)await sync();while(syncing)await new Promise(r=>setTimeout(r,150));await loadAll(true);}
 /* 새 버전 자동 적용: GitHub에 새 index.html이 올라오면 열려 있는 화면도 스스로 새로고침 (입력 중일 때는 기다림) */
-const HUB_BUILD="1796730000";
+const HUB_BUILD="1796800000";
 /* 날짜가 바뀌었으면 (화면을 며칠 켜 둔 채 쓰는 경우) 새로고침해서 오늘 날짜로 맞춤 */
 function checkDay(){const n=new Date();n.setHours(0,0,0,0);if(n.getTime()===TODAY.getTime())return false;
   if(!document.querySelector(".overlay")&&!dirty&&!syncing&&!typing()){toast("날짜가 바뀌어 오늘 기준으로 다시 불러옵니다…");setTimeout(()=>location.reload(),600);}else setTimeout(checkDay,5000);return true;}
@@ -688,7 +694,8 @@ function boot(){if(!window.supabase){document.getElementById("main").innerHTML='
 
 const brOf=n=>(ORG.find(o=>o[0]===n)||[])[1]||"본사";
 const titleOf=n=>n===CEO_NAME?"대표":(ORG.find(o=>o[0]===n)||[])[2]||"";
-const TABS=[["home","홈"],["join","금주 입사예정자"],["to","TO 현황"],["ad","광고 보고"],["hc","현재 인원 현황"],["sales","영업성과"],["tt","타임트리"],["notes","특이사항 공유"],["quit","퇴사자 공유"],["pay","주급·가불 신청"],["ct","근로계약"],["iv","지원 DB"],["bl","블랙리스트 지원자"],["docs","서류요청"],["leave","연차 현황"],["cond","업체별 채용조건"],["ar","미수금 현황",["ceo","mgr"]],["goal","목표 설정",["ceo"]]];
+const tabOk=t=>!t[2]||(typeof t[2]==="function"?t[2]():t[2].includes(S.role));
+const TABS=[["home","홈"],["join","금주 입사예정자"],["to","TO 현황"],["ad","광고 보고"],["hc","현재 인원 현황"],["sales","영업성과"],["sdb","영업 DB",()=>canSdb()],["tt","타임트리"],["notes","특이사항 공유"],["quit","퇴사자 공유"],["pay","주급·가불 신청"],["ct","근로계약"],["iv","지원 DB"],["bl","블랙리스트 지원자"],["docs","서류요청"],["leave","연차 현황"],["cond","업체별 채용조건"],["ar","미수금 현황",["ceo","mgr"]],["goal","목표 설정",["ceo"]]];
 const clone=o=>JSON.parse(JSON.stringify(o));
 const pad=n=>String(n).padStart(2,"0");
 const iso=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
@@ -856,7 +863,7 @@ const allPeople=()=>PEOPLE();
 function mentions(txt){return allPeople().filter(n=>String(txt||"").includes("@"+n));}
 /* 대표에게 가는 변경 알림에 '누구를(어느 업체)' 같이 적기 */
 let CHG_DET=[];const chgNote=(...xs)=>{xs.filter(Boolean).forEach(x=>CHG_DET.push(String(x)));};
-function chgFind(id){if(!id)return "";const L=[[S.joins,j=>`${j.name}(${j.co})`],[S.quits,q=>`${q.name}(${q.co})`],[S.interviews,v=>`${v.name}(${v.co})`],[S.contracts,c=>`${c.name}(${c.co})`],[S.pays,p=>`${p.name}(${p.co})`],[S.blacklist,b=>b.name],[S.posts,p=>p.title],[S.sales,d=>d.co||d.name||""]];
+function chgFind(id){if(!id)return "";const L=[[S.joins,j=>`${j.name}(${j.co})`],[S.quits,q=>`${q.name}(${q.co})`],[S.interviews,v=>`${v.name}(${v.co})`],[S.contracts,c=>`${c.name}(${c.co})`],[S.pays,p=>`${p.name}(${p.co})`],[S.blacklist,b=>b.name],[S.posts,p=>p.title],[S.sales,d=>d.co||d.name||""],[S.sdb||[],d=>d.co||""]];
   for(const [arr,f] of L){const x=(arr||[]).find(y=>y.id===id);if(x)return f(x);}return "";}
 /* 대표 + 대표 권한(정태균·서영은 등) 모두 '대표'로 봄: 수정 알림을 모두 받고, 대표만 보는 것도 똑같이 봄 */
 const CEO_ALL=()=>{const P=(typeof PROFILES!=="undefined"&&Array.isArray(PROFILES))?PROFILES.filter(p=>p.active&&(p.role==="ceo"||p.ceo_level)).map(p=>p.name||p.login_id):[];return [...new Set([ceoName(),...P])].filter(Boolean);};
@@ -872,7 +879,7 @@ function notifModal(){const L=myNotifs();
 function renderHead(){
   const un=myNotifs().filter(x=>!x.read).length;document.getElementById("role").innerHTML=`<span class="sub" id="syncst" aria-live="polite"></span><b>${esc(me())}</b> <span class="chip mute">${esc(ME.title||ROLE_LABEL[S.role]||"")} · ${esc(ME.branch)}</span><button class="btn sm bell" data-act="notif" aria-label="알림">🔔${un?`<span class="badge">${un}</span>`:""}</button>${PUSH_ON?"":'<button class="btn sm" data-act="pushOn">알림 켜기</button>'}<button class="btn sm" data-act="pw">비밀번호</button>${S.role==="ceo"?'<button class="btn sm" data-act="accounts">직원 계정</button>':""}<button class="btn sm" data-act="logout">로그아웃</button>`;
   {const bn=document.getElementById("realBanner")||Object.assign(document.createElement("div"),{id:"realBanner"});if(!bn.parentNode){const h=document.getElementById("tabs");h.parentNode.insertBefore(bn,h.nextSibling);}bn.innerHTML=S.realData?`<div class="realbn">📂 실제 허브 데이터로 보는 중 · ${esc(S.realData)} 기준 — 여기서 바꾼 내용은 실제 허브에 저장되지 않습니다</div>`:"";}
-  document.getElementById("tabs").innerHTML=TABS.filter(t=>!t[2]||t[2].includes(S.role)).map(([k,l,r])=>`<button data-act="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':""}>${l}${r?'<span class="lock" aria-label="권한 필요">🔒</span>':""}</button>`).join("");
+  document.getElementById("tabs").innerHTML=TABS.filter(tabOk).map(([k,l,r])=>`<button data-act="tab" data-v="${k}" ${S.tab===k?'aria-current="page"':""}>${l}${r?'<span class="lock" aria-label="권한 필요">🔒</span>':""}</button>`).join("");
 }
 
 /* ---------- 월별 목표 · 매달 자동 시작 ---------- */
@@ -2355,8 +2362,101 @@ function qForm(q){const n=!q;q=q||{co:"",branch:"본사",name:"",inDate:"",outDa
    {onSubmit:fd=>{const o=n?{id:uid(),at:nowLocal(),by:me()}:S.quits.find(x=>x.id===q.id);if(n&&fd.get("hc")){hcMove(fd.get("hc"),-1,{name:fd.get("name"),date:fd.get("outDate"),inDate:fd.get("inDate"),src:"q:"+o.id});o.link={hc:fd.get("hc")};}Object.assign(o,{co:fd.get("co"),branch:fd.get("branch"),name:fd.get("name"),inDate:fd.get("inDate"),outDate:fd.get("outDate"),reason:fd.get("reason")});o.mgr=mgrOfCo(o.co);if(n)S.quits.push(o);chgNote(`${o.name}(${o.co})`);toast("저장했습니다");},
     extra:n?"":`<button type="button" class="btn danger" data-act="qDel" data-id="${q.id}">삭제</button>`});}
 
+/* ---------- 영업 DB (영업일지) ---------- */
+const SDB_C=["c1","c2","c3","c4"];
+const sdbList=()=>(S.sdb||[]).slice().sort((a,b)=>(+a.sort||0)-(+b.sort||0)||String(a.at||"").localeCompare(String(b.at||"")));
+const sdbSale=x=>x&&x.saleId?(S.sales||[]).find(d=>d.id===x.saleId):null;
+function sdbRange(){const v=S.ui.sdbView||"day";const d=S.ui.sdbDate||iso(TODAY);if(v==="all")return ["0000-00-00","9999-99-99"];if(v==="day")return [d,d];
+  const dd=new Date(d);const mon=addDays(dd,-((dd.getDay()+6)%7));return [iso(mon),iso(addDays(mon,6))];}
+const sdbIn=(x,a,b)=>[x.date,...SDB_C.map(k=>x[k])].some(v=>v&&v>=a&&v<=b);
+function sdbVisible(){const [a,b]=sdbRange();const who=S.ui.sdbWho||"전체";return sdbList().filter(x=>sdbIn(x,a,b)&&(who==="전체"||x.mgr===who));}
+function vSDB(){if(!canSdb())return '<div class="empty">볼 수 있는 권한이 없습니다.</div>';
+  const v=S.ui.sdbView||"day";const d=S.ui.sdbDate||iso(TODAY);const [a,b]=sdbRange();const L=sdbVisible();const t=iso(TODAY);
+  const whos=[...new Set((S.sdb||[]).map(x=>x.mgr).filter(Boolean))];const who=S.ui.sdbWho||"전체";
+  const inR=x=>x&&x>=a&&x<=b;const nCon=L.reduce((n,x)=>n+SDB_C.filter(k=>inR(x[k])).length,0);
+  const lab=dt=>{const dd=new Date(dt);return `${dd.getMonth()+1}/${dd.getDate()}(${DOW[dd.getDay()]})`;};
+  const per=v==="all"?"전체 기간":v==="day"?lab(a)+(a===t?" 오늘":""):`${lab(a)} ~ ${lab(b)}`;
+  const chip=(c,l,n)=>`<span class="chip ${n?c:"mute"}">${l} ${n}</span>`;
+  const wk=v==="week"?`<div class="jdays" style="margin-bottom:12px">${[0,1,2,3,4,5,6].map(i=>{const k=iso(addDays(new Date(a),i));const n=sdbList().filter(x=>sdbIn(x,k,k)&&(who==="전체"||x.mgr===who)).length;return `<button data-act="sdbDay" data-v="${k}" class="${k===t?"today":""}"><b>${DOW[new Date(k).getDay()]}</b><small>${mdShort(k)}</small><span class="${n?"":"z"}">${n}곳</span></button>`;}).join("")}</div>`:"";
+  const row=(x,i)=>{const sale=sdbSale(x);const nx=SDB_C.find(k=>!x[k]);const need=(x.meet||x.deal==="성사")&&!sale;
+    return `<tr><td>${i+1}</td><td class="l"><b>${esc(x.co)}</b>${x.memo?`<div class="sub">${esc(x.memo)}</div>`:""}<div class="sub">${esc(x.mgr||"")} · 등록 ${mdShort(x.date)}</div></td><td class="l">${esc(x.addr||"")}</td>
+     ${SDB_C.map(k=>`<td><input type="date" value="${esc(x[k]||"")}" data-sdb="${x.id}|${k}" aria-label="${k[1]}차 연락일">${k===nx?`<button class="btn sm tdy" data-act="sdbToday" data-id="${x.id}" data-v="${k}">오늘</button>`:""}</td>`).join("")}
+     <td><input type="checkbox" ${x.mail?"checked":""} data-sdb="${x.id}|mail" aria-label="이메일 송부" style="width:auto;min-width:0"></td>
+     <td><select data-sdb="${x.id}|meet" aria-label="미팅 여부">${[["","-"],["예정","미팅 잡힘"],["완료","미팅 완료"]].map(([o,l])=>`<option value="${o}" ${o===(x.meet||"")?"selected":""}>${l}</option>`).join("")}</select></td>
+     <td><select data-sdb="${x.id}|deal" aria-label="성사 여부">${[["","-"],["성사","성사"],["무산","무산"]].map(([o,l])=>`<option value="${o}" ${o===(x.deal||"")?"selected":""}>${l}</option>`).join("")}</select>${sale?'<span class="chip ok sl" title="영업성과에 올라가 있습니다">영업성과 ✓</span>':need?`<button class="btn sm sl" data-act="sdbToSale" data-id="${x.id}">영업성과로 넘기기</button>`:""}</td>
+     <td><span class="ord"><button class="btn sm" data-act="sdbMove" data-id="${x.id}" data-v="top" title="맨 위로" aria-label="맨 위로">⤒</button><button class="btn sm" data-act="sdbMove" data-id="${x.id}" data-v="up" title="위로" aria-label="위로" ${i===0?"disabled":""}>▲</button><button class="btn sm" data-act="sdbMove" data-id="${x.id}" data-v="dn" title="아래로" aria-label="아래로" ${i===L.length-1?"disabled":""}>▼</button><button class="btn sm" data-act="sdbEdit" data-id="${x.id}" aria-label="수정">✎</button></span></td></tr>`;};
+  return ph("영업 DB","영업일지입니다. 연락한 업체를 올리고 1~4차 연락일·이메일·미팅·성사를 표시합니다. 미팅이 잡히거나 성사되면 '영업성과'로 넘어갑니다. 대표님과 공병규·구선경만 볼 수 있습니다.",
+    `<button class="btn primary" data-act="sdbNew">+ 업체 추가</button><button class="btn" data-act="sdbUpX">엑셀 올리기</button><button class="btn" data-act="sdbXlsx">엑셀 받기</button>`)+
+   `<div class="sdbbar"><div class="seg" role="group" aria-label="보기 단위">${[["day","일"],["week","주"],["all","전체"]].map(([k,l])=>`<button data-act="sdbView" data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join("")}</div>
+    ${v==="all"?"":`<button class="btn sm" data-act="sdbNav" data-v="-1" aria-label="이전">◀</button><span class="per">${per}</span><button class="btn sm" data-act="sdbNav" data-v="1" aria-label="다음">▶</button>${(v==="day"?a===t:(t>=a&&t<=b))?"":'<button class="btn sm" data-act="sdbNav" data-v="0">오늘</button>'}`}
+    ${whos.length>1?`<div class="seg" role="group" aria-label="담당">${["전체",...whos].map(n=>`<button data-act="sdbWho" data-v="${esc(n)}" aria-pressed="${who===n}">${esc(n)}</button>`).join("")}</div>`:""}
+    <span class="sdbsum">${chip("vis","업체",L.length)}${chip("","연락",nCon)}${chip("","이메일",L.filter(x=>x.mail).length)}${chip("ok","미팅",L.filter(x=>x.meet).length)}${chip("ok","성사",L.filter(x=>x.deal==="성사").length)}</span></div>${wk}
+   <div class="tw sdbw"><table class="x resp sdbt"><thead><tr><th>순번</th><th>업체명</th><th>주소</th><th>1차 연락일</th><th>2차 연락일</th><th>3차 연락일</th><th>4차 연락일</th><th>이메일 송부</th><th>미팅 여부</th><th>성사 여부</th><th>순서</th></tr></thead><tbody>
+   ${L.map(row).join("")||`<tr><td colspan="11" class="sub">${v==="all"?"아직 올린 업체가 없습니다.":"이 기간에 등록하거나 연락한 업체가 없습니다. '전체'를 누르면 모든 업체가 보입니다."}</td></tr>`}</tbody></table></div>
+   <p class="sub">일·주 보기에는 그 기간에 <b>등록했거나 연락한</b> 업체가 나옵니다. 순서(⤒ ▲ ▼)는 중요한 업체를 위로 올릴 때 씁니다.</p>`;}
+function sdbForm(x){const n=!x;const ms=[...new Set([me(),...SDB_USERS,CEO_NAME].filter(Boolean))];x=x||{co:"",addr:"",memo:"",mgr:me(),date:(S.ui.sdbView==="day"&&S.ui.sdbDate)||iso(TODAY)};
+  modal(n?"영업 DB — 업체 추가":"영업 DB — 수정",`<div class="row2">${F("업체명",inp("co",x.co,"text","required"))}${F("주소",inp("addr",x.addr||""))}</div>
+   <div class="row3">${F("담당",sel("mgr",ms.includes(x.mgr)?ms:[x.mgr,...ms].filter(Boolean),x.mgr))}${F("등록일",inp("date",x.date||iso(TODAY),"date","required"))}${F("1차 연락일",inp("c1",x.c1||"","date"))}</div>${F("메모 (선택)",inp("memo",x.memo||"","text",'placeholder="예: 담당자 이름·연락처, 필요 인원"'))}`,
+   {onSubmit:fd=>{const o=n?{id:uid(),at:nowLocal(),by:me(),sort:sdbNextSort()}:S.sdb.find(y=>y.id===x.id);if(!o)return;
+     Object.assign(o,{co:String(fd.get("co")||"").trim(),addr:String(fd.get("addr")||"").trim(),mgr:fd.get("mgr"),date:fd.get("date")||iso(TODAY),c1:fd.get("c1")||"",memo:String(fd.get("memo")||"").trim()});
+     if(n)S.sdb.push(o);chgNote(o.co);toast(n?"업체를 추가했습니다":"저장했습니다");},
+    extra:n?"":`<button type="button" class="btn danger" data-act="sdbDel" data-id="${x.id}">삭제</button>`});}
+const sdbNextSort=()=>(S.sdb||[]).reduce((m,x)=>Math.max(m,+x.sort||0),0)+1;
+function sdbMove(id,dir){const L=sdbVisible();const i=L.findIndex(x=>x.id===id);if(i<0)return;const x=L[i];
+  if(dir==="top"){x.sort=(S.sdb||[]).reduce((m,y)=>Math.min(m,+y.sort||0),0)-1;return;}
+  const y=L[dir==="up"?i-1:i+1];if(!y)return;let a=+x.sort||0,b=+y.sort||0;if(a===b){b=dir==="up"?a-0.5:a+0.5;}x.sort=b;y.sort=a;}
+/* 미팅이 잡히거나 성사되면 영업성과로 */
+function sdbSaleBase(x,fd){const mgr=(fd&&fd.get("mgr"))||x.mgr||me();return {id:uid(),co:x.co,branch:(fd&&fd.get("branch"))||brOf(mgr),mgr,meetDate:"",meetTime:"",memo:x.memo||"",status:"예정",to:0,result:"",resultDate:"",sdbId:x.id};}
+const sdbWhoF=x=>`<div class="row2">${F("영업담당자",sel("mgr",PEOPLE().includes(x.mgr)?PEOPLE():[x.mgr,...PEOPLE()].filter(Boolean),x.mgr||me()))}${F("지사",sel("branch",BRANCHES,brOf(x.mgr||me())))}</div>`;
+function sdbMeetForm(x){const done=x.meet==="완료";const last=SDB_C.map(k=>x[k]).filter(Boolean).sort().pop();
+  modal(`${esc(x.co)} — 영업성과로 넘기기`,`<p class="sub" style="margin-top:0">${done?"미팅을 마친 건으로":"미팅 예정으로"} '영업성과'에 올립니다.${done?"":" 타임트리에도 일정이 들어갑니다."}</p>
+   <div class="row2">${F("미팅 날짜",inp("meetDate",done?(last||iso(TODAY)):iso(addDays(TODAY,1)),"date","required"))}${F("시간 (선택)",inp("meetTime","","time"))}</div>${sdbWhoF(x)}`,
+   {submit:"영업성과에 올리기",onSubmit:fd=>{let d=sdbSale(x);if(!d){d=sdbSaleBase(x,fd);S.sales.push(d);x.saleId=d.id;}
+     Object.assign(d,{mgr:fd.get("mgr"),branch:fd.get("branch"),meetDate:fd.get("meetDate"),meetTime:fd.get("meetTime")||"",status:done?"완료":"예정"});if(done&&!d.result)d.result="진행중";
+     dlSyncEvent(d);chgNote(`${x.co} 미팅 ${done?"완료":"예정"}`);toast(`${x.co} — 영업성과에 올렸습니다`);}});}
+function sdbDealForm(x){const d0=sdbSale(x);const last=SDB_C.map(k=>x[k]).filter(Boolean).sort().pop();
+  modal(`${esc(x.co)} — 성사 · 영업성과로 넘기기`,`<p class="sub" style="margin-top:0">계약형태와 TO를 적으면 '영업성과'의 계약 현황에 올라갑니다.</p>
+   <div class="row3">${F("계약형태",`<select name="result">${DEAL_TYPES.map(t=>`<option ${d0&&d0.result===t?"selected":""}>${t}</option>`).join("")}</select>`)}${F("계약일",inp("resultDate",iso(TODAY),"date","required"))}${F("확보 TO (명)",inp("to",(d0&&d0.to)||"","number",'min="0"'))}</div>${d0?"":sdbWhoF(x)}`,
+   {submit:"영업성과에 올리기",onSubmit:fd=>{let d=d0;if(!d){d=sdbSaleBase(x,fd);d.meetDate=last||fd.get("resultDate")||iso(TODAY);S.sales.push(d);x.saleId=d.id;}
+     Object.assign(d,{status:"완료",result:fd.get("result"),resultDate:fd.get("resultDate")||iso(TODAY),to:+fd.get("to")||0});dlSyncEvent(d);chgNote(`${x.co} 성사 (${d.result})`);toast(`${x.co} 성사 — 영업성과에 올렸습니다`);}});}
+function sdbSet(id,k,val){const x=(S.sdb||[]).find(y=>y.id===id);if(!x)return;
+  if(k==="mail"){x.mail=!!val;return;}x[k]=val||"";
+  if(k==="meet"&&val){const d=sdbSale(x);if(d){if(val==="완료"&&d.status!=="완료"){d.status="완료";if(!d.result)d.result="진행중";dlSyncEvent(d);}return;}return ()=>sdbMeetForm(x);}
+  if(k==="deal"){const d=sdbSale(x);if(val==="성사")return ()=>sdbDealForm(x);if(val==="무산"&&d){d.status="완료";d.result="무산";d.resultDate=d.resultDate||iso(TODAY);dlSyncEvent(d);toast(`${x.co} — 영업성과에도 무산으로 표시했습니다`);}}}
+/* 엑셀 */
+const SDB_H=["업체명","주소","1차연락일","2차연락일","3차연락일","4차연락일","이메일송부여부","미팅여부","성사여부","비고","담당","등록일"];
+function sdbXlsx(){const L=sdbVisible();const C=[];const put=(r,c,v,s)=>C.push({r,c,v,s});SDB_H.forEach((h,c)=>put(0,c,h,1));
+  L.forEach((x,i)=>{[x.co,x.addr||"",x.c1||"",x.c2||"",x.c3||"",x.c4||"",x.mail?"O":"",x.meet==="완료"?"완료":x.meet?"예정":"",x.deal||"",x.memo||"",x.mgr||"",x.date||""].forEach((v,c)=>put(i+1,c,v,2));});
+  saveBlob(xlsxBlob("영업DB",C,[22,34,12,12,12,12,12,10,10,28,9,12],1,{fit:true,land:true}),`영업DB_${iso(TODAY)}.xlsx`);toast(L.length?"지금 보이는 목록을 엑셀로 내려받습니다":"빈 양식을 내려받습니다 (이 양식에 적어서 올리면 됩니다)");}
+const sdbDate=v=>{const d=xDate(v);if(d)return d;const m=String(v==null?"":v).match(/(\d{1,2})\s*[.\/\-월]\s*(\d{1,2})/);return m?iso(new Date(TODAY.getFullYear(),+m[1]-1,+m[2])):"";};
+function sdbParse(sheets){const out=[];let found=false;const yes=v=>{const t=String(v==null?"":v).replace(/\s/g,"").toLowerCase();return !!t&&!/^(x|n|no|아니오|미송부|안함|-|0|false|미정|없음)$/.test(t);};
+  for(const sh of sheets){const grid={};Object.entries(sh.cells).forEach(([ref,v])=>{const m=ref.match(/^([A-Z]+)(\d+)$/);if(m)(grid[+m[2]]=grid[+m[2]]||{})[colN(m[1])]=v;});
+    const rs=Object.keys(grid).map(Number).sort((a,b)=>a-b);let H=null,hr=0;
+    for(const r of rs){const vals=Object.entries(grid[r]).map(([c,v])=>[+c,String(v).replace(/\s/g,"")]);if(vals.some(([,v])=>/^(업체명|업체|회사명|상호|상호명)$/.test(v))){H={};
+      vals.forEach(([c,v])=>{const k=/^(업체명|업체|회사명|상호|상호명)$/.test(v)?"co":/주소|소재지/.test(v)?"addr":/1차/.test(v)?"c1":/2차/.test(v)?"c2":/3차/.test(v)?"c3":/4차/.test(v)?"c4":/메일/.test(v)?"mail":/미팅/.test(v)?"meet":/성사|계약/.test(v)?"deal":/비고|메모|특이/.test(v)?"memo":/담당/.test(v)?"mgr":/등록일|작성일|일자|날짜/.test(v)?"date":"";if(k&&H[k]==null)H[k]=c;});hr=r;break;}}
+    if(!H)continue;found=true;
+    for(const r of rs){if(r<=hr)continue;const g=k=>H[k]!=null?grid[r][H[k]]:null;const co=String(g("co")==null?"":g("co")).trim();if(!co)continue;
+      const mt=String(g("meet")==null?"":g("meet")).replace(/\s/g,""),dl=String(g("deal")==null?"":g("deal")).replace(/\s/g,"");
+      out.push({co,addr:String(g("addr")==null?"":g("addr")).trim(),c1:sdbDate(g("c1")),c2:sdbDate(g("c2")),c3:sdbDate(g("c3")),c4:sdbDate(g("c4")),mail:yes(g("mail")),
+        meet:!yes(mt)?"":/완료|끝|함/.test(mt)?"완료":"예정",deal:/무산|실패|불발|거절/.test(dl)?"무산":yes(dl)?"성사":"",memo:String(g("memo")==null?"":g("memo")).trim(),mgr:String(g("mgr")==null?"":g("mgr")).trim(),date:sdbDate(g("date"))});}}
+  return found?out:null;}
+function sdbUpForm(){window.__sdbUp=null;modal("영업 DB 엑셀 올리기",`<p class="sub" style="margin-top:0">첫 줄(제목줄)에 <b>업체명 · 주소 · 1차연락일 · 2차연락일 · 3차연락일 · 4차연락일 · 이메일송부여부 · 미팅여부 · 성사여부</b>가 있는 엑셀을 읽습니다. (‘엑셀 받기’로 받은 양식 그대로 쓰면 됩니다.) 이미 있는 업체는 적힌 칸만 고치고, 없는 업체는 새로 넣습니다.</p>
+  <label class="field"><span>엑셀 파일 (.xlsx)</span><input type="file" id="sdbFile" accept=".xlsx"></label><div id="sdbPrev" class="sub"></div>`,{wide:true,submit:"허브에 반영",onSubmit:()=>{const L=window.__sdbUp||[];window.__sdbUp=null;if(!L.length){toast("반영할 업체가 없습니다");return;}
+    const go=()=>{let nA=0,nU=0;let srt=sdbNextSort();L.forEach(a=>{const ex=(S.sdb||[]).find(y=>norm(y.co)===norm(a.co));
+      if(ex){["addr","c1","c2","c3","c4","meet","deal","memo"].forEach(k=>{if(a[k])ex[k]=a[k];});if(a.mail)ex.mail=true;nU++;}
+      else{S.sdb.push({id:uid(),at:nowLocal(),by:me(),sort:srt++,co:a.co,addr:a.addr,c1:a.c1,c2:a.c2,c3:a.c3,c4:a.c4,mail:a.mail,meet:a.meet,deal:a.deal,memo:a.memo,mgr:[...SDB_USERS,CEO_NAME,me()].includes(a.mgr)?a.mgr:me(),date:a.date||iso(TODAY)});nA++;}});
+      chgNote(`엑셀 ${L.length}곳`);toast(`${nA}곳 추가${nU?` · ${nU}곳 수정`:""}`);};
+    if(typeof hubRefresh==="function"){toast("최신 내용을 불러와 반영하는 중…");hubRefresh().then(()=>{go();save();render();});}else go();}});}
+async function sdbFilePicked(f){const box=document.getElementById("sdbPrev");if(!box)return;box.textContent="읽는 중…";
+  try{const L=sdbParse(await readXlsx(await f.arrayBuffer()));if(!L){box.innerHTML='<p class="up">‘업체명’ 제목줄이 있는 시트를 찾지 못했습니다.</p>';return;}
+    const seen=new Set();const U=L.filter(a=>{const k=norm(a.co);if(seen.has(k))return false;seen.add(k);return true;});window.__sdbUp=U;
+    const nU=U.filter(a=>(S.sdb||[]).some(y=>norm(y.co)===norm(a.co))).length;
+    box.innerHTML=`<p>업체 <b>${U.length}곳</b> — 새로 추가 <b>${U.length-nU}</b> · 이미 있어 고침 <b>${nU}</b>${L.length>U.length?` · 같은 이름 ${L.length-U.length}줄은 첫 줄만 씀`:""}</p>
+     <div class="tw" style="max-height:260px;overflow:auto"><table class="x"><thead><tr><th>업체명</th><th>주소</th><th>1차</th><th>2차</th><th>3차</th><th>4차</th><th>메일</th><th>미팅</th><th>성사</th></tr></thead><tbody>${U.slice(0,60).map(a=>`<tr><td class="l">${esc(a.co)}</td><td class="l">${esc(a.addr)}</td>${SDB_C.map(k=>`<td>${mdShort(a[k])}</td>`).join("")}<td>${a.mail?"O":""}</td><td>${esc(a.meet)}</td><td>${esc(a.deal)}</td></tr>`).join("")}</tbody></table></div>${U.length>60?`<p class="sub">… 외 ${U.length-60}곳</p>`:""}`;
+  }catch(e){box.innerHTML=`<p class="up">파일을 읽지 못했습니다: ${esc(e.message||e)}</p>`;}}
+
 /* ---------- 렌더 ---------- */
-const VIEWS={ct:vCT,iv:vIV,bl:vBL,docs:vDocs,pay:vPay,home:vHome,hc:vHC,join:vJoin,quit:vQuit,to:vTO,sales:vSales,ad:vAD,tt:vTT,cond:vCond,notes:vNotes,ar:vAR,leave:vLeave,inv:vInv,goal:vGoal};
+const VIEWS={sdb:vSDB,ct:vCT,iv:vIV,bl:vBL,docs:vDocs,pay:vPay,home:vHome,hc:vHC,join:vJoin,quit:vQuit,to:vTO,sales:vSales,ad:vAD,tt:vTT,cond:vCond,notes:vNotes,ar:vAR,leave:vLeave,inv:vInv,goal:vGoal};
 /* 업체별 주간 광고표: 화면을 내리면 제목줄(업체·매체·요일·날짜)을 화면 위에 띄워 둠 */
 function adFloat(){let f=document.getElementById("adFloat");const tw=document.querySelector(".adtw");
   if(!tw||!tw.offsetParent){if(f)f.style.display="none";return;}
@@ -2370,7 +2470,7 @@ function adFloat(){let f=document.getElementById("adFloat");const tw=document.qu
     tw.addEventListener("scroll",adFloat,{passive:true});}
   f.style.display="block";f.style.top=off+"px";f.style.left=wr.left+"px";f.style.width=tw.clientWidth+"px";f.firstChild.style.transform=`translateX(${-tw.scrollLeft}px)`;const c0=f.querySelector("th");if(c0&&getComputedStyle(th.rows[0].cells[0]).position==="sticky"){c0.style.position="relative";c0.style.zIndex=2;c0.style.transform=`translateX(${tw.scrollLeft}px)`;}}
 addEventListener("scroll",adFloat,{passive:true});addEventListener("resize",()=>{const f=document.getElementById("adFloat");if(f)f.__src=null;adFloat();});
-function render(){if(!ME.id){return;}setTimeout(()=>{const f=document.getElementById("adFloat");if(f)f.__src=null;adFloat();},0);if(typeof monthRoll==="function")monthRoll();if(!visHC().includes(S.ui.hcBr)&&!(S.ui.hcBr==="전체"&&isBoss())&&S.ui.hcBr!=="내업체")S.ui.hcBr=visHC()[0];if(!visBR().includes(S.ui.toBr)&&!(S.ui.toBr==="전체"&&visBR().length>1))S.ui.toBr=visBR()[0];const t=TABS.find(x=>x[0]===S.tab);if(!t)S.tab="home";if(t&&t[2]&&!t[2].includes(S.role))S.tab="home";renderHead();document.getElementById("main").innerHTML=VIEWS[S.tab]();labelTables();const at=document.querySelector('nav.tabs [aria-current="page"]');if(at&&at.scrollIntoView)at.scrollIntoView({block:"nearest",inline:"nearest"});}
+function render(){if(!ME.id){return;}setTimeout(()=>{const f=document.getElementById("adFloat");if(f)f.__src=null;adFloat();},0);if(typeof monthRoll==="function")monthRoll();if(!visHC().includes(S.ui.hcBr)&&!(S.ui.hcBr==="전체"&&isBoss())&&S.ui.hcBr!=="내업체")S.ui.hcBr=visHC()[0];if(!visBR().includes(S.ui.toBr)&&!(S.ui.toBr==="전체"&&visBR().length>1))S.ui.toBr=visBR()[0];const t=TABS.find(x=>x[0]===S.tab);if(!t)S.tab="home";if(t&&!tabOk(t))S.tab="home";renderHead();document.getElementById("main").innerHTML=VIEWS[S.tab]();labelTables();const at=document.querySelector('nav.tabs [aria-current="page"]');if(at&&at.scrollIntoView)at.scrollIntoView({block:"nearest",inline:"nearest"});}
 function labelTables(){document.querySelectorAll("table.resp").forEach(t=>{const hs=[...t.querySelectorAll("thead th")].map(th=>th.textContent.trim());t.querySelectorAll("tbody tr").forEach(tr=>{if(tr.classList.contains("tot"))return;[...tr.children].forEach((td,i)=>{if(hs[i]&&!td.hasAttribute("colspan"))td.setAttribute("data-label",hs[i]);});});});}
 /* 업체 이름 바꾸기: 인원현황에서 이름을 고치면 같은 이름으로 연결된 자료(채용조건·TO·입사/퇴사·계약·주급·광고표 등)도 같이 바꿈 */
 const coK=s=>String(s||"").replace(/\s/g,"").toLowerCase(); /* 괄호까지 같은 정확한 이름 */
@@ -2395,7 +2495,7 @@ function hcMgrHandover(r,oldM,newM){const o=String(oldM||"").trim();if(!o||!newM
 function setPath(path,val,type){const ks=path.split(".");let o=S;for(let i=0;i<ks.length-1;i++){if(o[ks[i]]==null)o[ks[i]]={};o=o[ks[i]];}
   const k=ks[ks.length-1];if(type==="num")val=val===""?0:+val;else if(type==="numnull")val=val===""||+val===0?null:+val;else if(type==="bool")val=!!val;
   if(ks.includes("splits")&&val===0&&type==="num"){}o[k]=val;}
-document.addEventListener("change",e=>{const el=e.target;if(el.dataset.docfile){const d=S.docreqs.find(x=>x.id===el.dataset.docfile);uploadDocFiles(d,[...el.files]);return;}
+document.addEventListener("change",e=>{const el=e.target;if(el.dataset.sdb){const [id,k]=el.dataset.sdb.split("|");const after=sdbSet(id,k,el.type==="checkbox"?el.checked:el.value);const x=(S.sdb||[]).find(y=>y.id===id);if(x)chgNote(x.co);notifyCeoChange("영업 DB 수정","sdb");save();const y=scrollY;render();scrollTo(0,y);if(typeof after==="function")after();return;}if(el.id==="sdbFile"&&el.files[0]){sdbFilePicked(el.files[0]);return;}if(el.dataset.docfile){const d=S.docreqs.find(x=>x.id===el.dataset.docfile);uploadDocFiles(d,[...el.files]);return;}
 if(el.dataset.hcbr){const [t,g,i]=el.dataset.hcbr.split("|");hcSetBr(t,+g,+i,el.value);notifyCeoChange("인원현황 지사 변경","hc");save();const y=scrollY;render();scrollTo(0,y);return;}if(el.dataset.jrec){const j=S.joins.find(x=>x.id===el.dataset.jrec);if(j&&el.value){setJRec(j,el.value);chgNote(`${j.name}(${j.co}) 채용 ${el.value}`);notifyCeoChange("입사예정자 채용 담당 지정","join");save();toast(`${j.name} 채용 담당 — ${el.value}`);render();}return;}if(el.dataset.ui==="docMine"){S.ui.docMine=el.checked;save();render();return;}if(el.dataset.payamt){const p=S.pays.find(x=>x.id===el.dataset.payamt);if(p){p.amt=+el.value||0;notifyCeoChange("주급 금액 입력","pay");save();toast(`${p.name} 주급 ${won(p.amt)}원`);setTimeout(()=>{const y=scrollY;render();scrollTo(0,y);},0);}return;}if(el.id==="arCoSel"){S.ui.arCo=el.value;return;}if(el.id==="arMemoIn")return;if(el.id==="adFile"&&el.files[0]){adFilePicked(el.files[0]);return;}if(el.id==="payFile"&&el.files[0]){payFilePicked(el.files[0]);return;}if(el.id==="rosterFile"&&el.files[0]){rosterFilePicked(el.files[0]);return;}if(el.id==="hubImp"&&el.files[0]){hubImport(el.files[0]);el.value="";return;}
   if(el.dataset.set){if(/^to\.[^.]+\.\d+\.to$/.test(el.dataset.set)){const tr=getPath(el.dataset.set.replace(/\.to$/,""));if(tr){tr.toAt=iso(TODAY);setTimeout(()=>toast("TO를 바꿔 오늘부터 입사·퇴사를 다시 셉니다 (기준일은 직접 고칠 수도 있습니다)"),50);}}const coP=/^hc\.[^.]+\.\d+\.rows\.\d+\.co$/.test(el.dataset.set);const oldCo=coP?getPath(el.dataset.set):null;const toCoM=el.dataset.set.match(/^to\.([^.]+)\.\d+\.co$/);const oldToCo=toCoM?getPath(el.dataset.set):null;setPath(el.dataset.set,el.type==="checkbox"?el.checked:el.value,el.dataset.type);
   if(toCoM&&oldToCo&&String(el.value).trim()){const b=toCoM[1];const still=(S.to[b]||[]).some(r=>coK(r.co)===coK(oldToCo))||HC_TABS.some(t=>(S.hc[t]||[]).some(g=>g.branch===b&&g.rows.some(r=>coK(r.co)===coK(oldToCo))));if(!still&&condMove(b,oldToCo,el.value))setTimeout(()=>toast("업체 이름을 바꾸면서 써 둔 채용조건도 새 이름으로 옮겼습니다"),60);}if(coP&&oldCo&&String(el.value).trim()){const others=HC_TABS.some(t=>(S.hc[t]||[]).some(g=>g.rows.some(r=>coK(r.co)===coK(oldCo))));const nn=others?0:coRename(oldCo,el.value);if(nn)toast(`업체 이름을 바꾸고, 연결된 자료 ${nn}건(채용조건·TO·입사/퇴사·계약 등)도 같이 바꿨습니다`);else if(others)toast("같은 이름의 다른 줄이 있어 연결 자료는 그대로 뒀습니다");}notifyCeoChange(`${(TABS.find(t=>t[0]===S.tab)||[,""])[1]} 수정`,S.tab);save();
@@ -2449,6 +2549,10 @@ document.addEventListener("click",e=>{{const df=e.target.closest("a.dfile");if(d
     jWk:()=>{S.ui.joinWk=+v===0?0:S.ui.joinWk+(+v);S.ui.joinDay="";},
     qNew:()=>qForm(),qEdit:()=>qForm(S.quits.find(x=>x.id===el.dataset.id)),qDel:()=>{const qq=S.quits.find(x=>x.id===el.dataset.id);if(unlinkQuit(qq))toast("인원현황 숫자도 되돌렸습니다");S.quits=S.quits.filter(x=>x.id!==el.dataset.id);closeModal();},
     qM:()=>{const [y,m]=S.ui.quitYm.split("-").map(Number);S.ui.quitYm=ym(new Date(y,m-1+(+v),1));},
+    sdbNew:()=>sdbForm(),sdbEdit:()=>sdbForm((S.sdb||[]).find(x=>x.id===el.dataset.id)),sdbDel:()=>{const x=(S.sdb||[]).find(y=>y.id===el.dataset.id);if(!x||!confirm(`${x.co} 을(를) 영업 DB에서 지울까요? (영업성과에 넘긴 기록은 그대로 남습니다)`))return;S.sdb=S.sdb.filter(y=>y.id!==x.id);closeModal();toast("삭제했습니다");},
+    sdbView:()=>{S.ui.sdbView=v;},sdbDay:()=>{S.ui.sdbView="day";S.ui.sdbDate=v;},sdbWho:()=>{S.ui.sdbWho=v;},sdbNav:()=>{if(v==="0"){S.ui.sdbDate=iso(TODAY);return;}const d=new Date(S.ui.sdbDate||iso(TODAY));S.ui.sdbDate=iso(addDays(d,(+v)*((S.ui.sdbView||"day")==="week"?7:1)));},
+    sdbMove:()=>sdbMove(el.dataset.id,v),sdbToday:()=>{sdbSet(el.dataset.id,v,iso(TODAY));},sdbUpX:()=>sdbUpForm(),sdbXlsx:()=>sdbXlsx(),
+    sdbToSale:()=>{const x=(S.sdb||[]).find(y=>y.id===el.dataset.id);if(!x)return;if(x.deal==="성사")sdbDealForm(x);else sdbMeetForm(x);},
     salesBr:()=>S.ui.salesBr=v,dlNew:()=>dlForm(),dlEdit:()=>dlForm(S.sales.find(x=>x.id===el.dataset.id)),
     dlDone:()=>dlDoneForm(S.sales.find(x=>x.id===el.dataset.id)),dlResult:()=>dlResultForm(S.sales.find(x=>x.id===el.dataset.id)),
     dlDel:()=>{S.sales=S.sales.filter(x=>x.id!==el.dataset.id);S.events=S.events.filter(e=>e.dealId!==el.dataset.id);closeModal();},
@@ -2506,7 +2610,7 @@ document.addEventListener("click",e=>{{const df=e.target.closest("a.dfile");if(d
       if(!d&&el.dataset.g!=null&&el.dataset.i!=null&&a.startsWith("hc")){const r=((S.hc[S.ui.hcBr]||[])[+el.dataset.g]||{rows:[]}).rows[+el.dataset.i];d=r&&r.co;}
       if(!d&&el.dataset.i!=null&&a.startsWith("to")){const r=(S.to[S.ui.toBr]||[])[+el.dataset.i];d=r&&r.co;}
       if(d&&a==="jSet")d+=" → "+(v==="완료"?"입사":v);if(d&&a==="jCt")d+=" 계약서 "+v;if(d&&a==="ivGrade")d+=" → "+v;
-      const det=d?[d]:[];queueMicrotask(()=>{CHG_DET.push(...det);notifyCeoChange(CHG[a],t);save();renderHead();});}const opensModal=["pw","accounts","logout","budgetEdit","pushOn","rosterUp","payUp","att","ivBl","ctNew","ctEdit","ctRenew","ctPaste","ivNew","ivEdit","ivJoin","jToDb","blNew","blEdit","lvEdit","hcPpl","docNew","docDone","invEdit","notif","payNew","payEdit","adPB","dlNew","dlEdit","dlDone","dlResult","arMemoFor","arMemoEdit","adNoAd","adUp","adCell","adAlias","jPaste","qPaste","jEdit","qNew","qEdit","calDay","evNew","evEdit","condEdit","postNew","arNew","arEdit","lvNew","invNew"].includes(a);H[a]();save();
+      const det=d?[d]:[];queueMicrotask(()=>{CHG_DET.push(...det);notifyCeoChange(CHG[a],t);save();renderHead();});}const opensModal=["sdbNew","sdbEdit","sdbUpX","sdbToSale","pw","accounts","logout","budgetEdit","pushOn","rosterUp","payUp","att","ivBl","ctNew","ctEdit","ctRenew","ctPaste","ivNew","ivEdit","ivJoin","jToDb","blNew","blEdit","lvEdit","hcPpl","docNew","docDone","invEdit","notif","payNew","payEdit","adPB","dlNew","dlEdit","dlDone","dlResult","arMemoFor","arMemoEdit","adNoAd","adUp","adCell","adAlias","jPaste","qPaste","jEdit","qNew","qEdit","calDay","evNew","evEdit","condEdit","postNew","arNew","arEdit","lvNew","invNew"].includes(a);H[a]();save();
     if(!opensModal&&a!=="close"&&!document.querySelector(".overlay")){const y=scrollY;render();if(a!=="tab")scrollTo(0,y);}
     void keepModal;}
 });
