@@ -556,7 +556,7 @@ let loadT=null;
 /* 업로드 직전 최신 내용 불러오기 (덮어쓰기 방지) */
 async function hubRefresh(){clearTimeout(syncT);if(dirty&&!syncing)await sync();while(syncing)await new Promise(r=>setTimeout(r,150));await loadAll(true);}
 /* 새 버전 자동 적용: GitHub에 새 index.html이 올라오면 열려 있는 화면도 스스로 새로고침 (입력 중일 때는 기다림) */
-const HUB_BUILD="1796920000";
+const HUB_BUILD="1796930000";
 /* 날짜가 바뀌었으면 (화면을 며칠 켜 둔 채 쓰는 경우) 새로고침해서 오늘 날짜로 맞춤 */
 function checkDay(){const n=new Date();n.setHours(0,0,0,0);if(n.getTime()===TODAY.getTime())return false;
   if(!document.querySelector(".overlay")&&!dirty&&!syncing&&!typing()){toast("날짜가 바뀌어 오늘 기준으로 다시 불러옵니다…");setTimeout(()=>location.reload(),600);}else setTimeout(checkDay,5000);return true;}
@@ -750,7 +750,7 @@ const adBR=()=>limited()?BRANCHES.filter(b=>b===myBr()||b==="본사"):BRANCHES; 
 const adEd=b=>!limited()||b===myBr(); /* 광고표 고치기는 자기 지사만 */
 const arList=()=>isBoss()?S.ar:[];
 const canEditG=g=>true;
-const canSales=()=>S.role==="ceo"||S.role==="mgr"||S.role==="branch"; /* 대표·팀장 전체, 지사장 자기 지사 */
+const canSales=()=>true; /* 2026-12-10: 전 직원이 영업담당자를 볼 수 있음 */ /* 대표·팀장 전체, 지사장 자기 지사 */
 
 /* ---------- 공용 UI ---------- */
 function ring(p0,size=74,cls){const p=Math.max(0,Math.min(100,p0));const r=size/2-7,c=2*Math.PI*r;
